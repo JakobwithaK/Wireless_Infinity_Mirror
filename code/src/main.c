@@ -70,7 +70,7 @@ int main(void)
 		return 0;
 	}
 
-	if (ledStripInit() != 0){
+	if (ledStripInit() != 0){ //TODO can move this into the thread and get rid of sempahore
 		printk("LED strip init fail\n");
 		return 0;
 	}
@@ -87,7 +87,8 @@ int main(void)
 	printk("started advertising Bluetooth\n");
 
 	
-	modeInit(0);
+	
+
 	// 3. Start the exec thread now that we are ready
     k_sem_give(&strip_ready_sem);
 	printk("started Mode thread\n");

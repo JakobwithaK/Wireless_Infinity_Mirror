@@ -19,7 +19,7 @@
 static const struct device *const strip = DEVICE_DT_GET(STRIP_NODE);
 
 struct led_rgb pixels[STRIP_NUM_PIXELS];
-
+struct led_rgb mainColor; //TODO can be updated by bluetooth
 
 
 
@@ -58,7 +58,7 @@ static void HSVToRGB(const uint8_t hue, const uint8_t saturation, const uint8_t 
 static void modeRainbow(){
     // Phase 1: Red to Yellow (Green increases)
     int step = 1;
-    int rainbowDelay = 30; //ms
+    int speed = 30; //ms delay
     static uint8_t hue = 0;
     struct led_rgb color;
     HSVToRGB(hue, 255, MAX_BRIGHT, &color);
@@ -70,19 +70,83 @@ static void modeRainbow(){
     led_strip_update_rgb(strip, pixels, STRIP_NUM_PIXELS);
     
     hue += step; //automatically resets after 255 (max hue value)
-    k_sleep(K_MSEC(rainbowDelay)); // speed
+    k_sleep(K_MSEC(speed)); // speed
 }
 
+void modeComet() {
+    static uint8_t head = 0;
+    //setting variables
+    int speed = 100; // ms delay
+    uint8_t fadeVal = 200; 
+
+    // fade all pixels. * 200 / 256 ~= 0.78 - a good number for a smooth transition
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        pixels[i].r = (uint8_t)((pixels[i].r * fadeVal) >> 8);
+        pixels[i].g = (uint8_t)((pixels[i].g * fadeVal) >> 8);
+        pixels[i].b = (uint8_t)((pixels[i].b * fadeVal) >> 8);
+    }
+
+    // 2. Update the head position
+    pixels[head] = mainColor;
+
+    // 3. Push to the strip
+    led_strip_update_rgb(strip, pixels, STRIP_NUM_PIXELS);
+
+    // 4. Increment head and wrap around
+    head++;
+    if (head >= STRIP_NUM_PIXELS) {
+        head = 0;
+    }
+    k_sleep(K_MSEC(speed));
+}
+
+void modeSmoothComet() {
+    
+    static uint8_t head = 0;
+    static uint8_t frameCount = 0;
+    //setting variables
+    int speed = 50; // ms delay
+    uint8_t fadeVal = 240; 
+    uint8_t moveInterval = 5; // Move head every n frames
+    
+    //fade happens every frame
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        pixels[i].r = (uint8_t)((pixels[i].r * fadeVal) >> 8);
+        pixels[i].g = (uint8_t)((pixels[i].g * fadeVal) >> 8);
+        pixels[i].b = (uint8_t)((pixels[i].b * fadeVal) >> 8);
+    }
+
+    // Comet only moves when interval is met
+    if (frameCount % moveInterval == 0) {
+        head++;
+        if (head >= STRIP_NUM_PIXELS) {
+            head = 0;
+        }
+        // Re-apply full brightness to the new head position
+        pixels[head] = mainColor;
+    }
+
+    led_strip_update_rgb(strip, pixels, STRIP_NUM_PIXELS);
+    
+    frameCount++; //fine for frame count to wrap at 255
+    k_sleep(K_MSEC(speed));
+}
 
 void modeExec(){
     printk("Mode Exec waiting");
     k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
     printk("Mode Exec going now");
-    int mode = 0;
+    int mode = 1;
+	
+    modeInit(mode);
+
     while(1){
         switch (mode){
             case 0:
                 modeRainbow();
+                break;
+            case 1:
+                modeSmoothComet();
                 break;
             default:
             
@@ -97,12 +161,21 @@ void modeInit(int mode){
     //reset array
     memset(pixels, 0x00, sizeof(pixels));
 
+
     switch (mode){
         case 0:
             //starts on red
             for (int i = 0; i < STRIP_NUM_PIXELS; i++) { 
 				pixels[i].r = MAX_BRIGHT; 
 			}
+        case 1:
+            //starts on red
+            for (int i = 0; i < STRIP_NUM_PIXELS; i++) { 
+				pixels[i].r = MAX_BRIGHT; 
+			}
+            mainColor.r = MAX_BRIGHT;
+            mainColor.g = 0;
+            mainColor.b = 0;
             
             break;
         default:
