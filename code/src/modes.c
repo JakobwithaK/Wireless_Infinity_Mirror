@@ -20,8 +20,9 @@ static const struct device *const strip = DEVICE_DT_GET(STRIP_NODE);
 
 struct led_rgb pixels[STRIP_NUM_PIXELS];
 struct led_rgb mainColor; //TODO can be updated by bluetooth
-
-
+uint8_t head = 0; //used to track current LED
+#define DEFAULT_MODE 1
+int currMode = DEFAULT_MODE;
 
 #define STACKSIZE 1024 //RAM in bytes reserved for this threads local variables and function calls
 #define PRIORITY 7
@@ -74,7 +75,6 @@ static void modeRainbow(){
 }
 
 void modeComet() {
-    static uint8_t head = 0;
     //setting variables
     int speed = 100; // ms delay
     uint8_t fadeVal = 200; 
@@ -100,9 +100,8 @@ void modeComet() {
     k_sleep(K_MSEC(speed));
 }
 
+
 void modeSmoothComet() {
-    
-    static uint8_t head = 0;
     static uint8_t frameCount = 0;
     //setting variables
     int speed = 50; // ms delay
@@ -136,12 +135,12 @@ void modeExec(){
     printk("Mode Exec waiting");
     k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
     printk("Mode Exec going now");
-    int mode = 1;
+    
 	
-    modeInit(mode);
+    modeInit(currMode);
 
     while(1){
-        switch (mode){
+        switch (currMode){
             case 0:
                 modeRainbow();
                 break;
@@ -173,9 +172,6 @@ void modeInit(int mode){
             for (int i = 0; i < STRIP_NUM_PIXELS; i++) { 
 				pixels[i].r = MAX_BRIGHT; 
 			}
-            mainColor.r = MAX_BRIGHT;
-            mainColor.g = 0;
-            mainColor.b = 0;
             
             break;
         default:
@@ -184,10 +180,34 @@ void modeInit(int mode){
   }
 }
 
+void setMainColor(uint8_t red, uint8_t green, uint8_t blue){ 
+    mainColor.r = red;
+    mainColor.g = green;
+    mainColor.b = blue;
+}
+
+/*int getMainColor(){ 
+    mainColor.r = red;
+    mainColor.g = green;
+    mainColor.b = blue;
+    return TODO;
+}*/
+
+
+void setMode(int mode){ //TODO check input
+    currMode = mode;
+    modeInit(currMode);
+}
+
+int getMode(){
+    return currMode;
+}
+
 //run at startup of main
 int ledStripInit(void){
     //initialize pixels array
 	memset(pixels, 0x00, sizeof(pixels));
+    setMainColor(MAX_BRIGHT, 0, 0); //default main color to red
 
     if (device_is_ready(strip)) {
 		printk("Found LED strip device %s", strip->name);

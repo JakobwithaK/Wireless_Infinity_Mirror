@@ -9,4 +9,9 @@ int ledStripInit(void);
 void modeExec();
 void modeInit(int mode);
 
+void setMainColor(uint8_t red, uint8_t green, uint8_t blue);
+int getMainColor();
+
+void setMode(int mode);
+int getMode();
 #endif /* SRC_BT_H_ */

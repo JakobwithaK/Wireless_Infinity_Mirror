@@ -6,10 +6,12 @@
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
 #include "bt.h"
+#include "modes.h"
 
 #define BT_ARRAY_SIZE 3
 volatile bool bleReady = false;
 uint8_t btRGBArray[3] = {50, 0, 0};
+uint8_t btModeArray[1] = {0};
 
 //TODO make this actually correct
 #define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef0)
@@ -37,11 +39,12 @@ static ssize_t writeColor(struct bt_conn *conn,
 	memcpy(value + offset, buf, len);
 	value[offset + len] = 0;
 
-    //btRGBArray will be set
+    //btRGBArray will be set. make sure modes that use in in modes.c can access it
+    
+    setMainColor(btRGBArray[0], btRGBArray[1], btRGBArray[2]); //TODO check input
 
 	return len;
 }
-
 
 //sends rgb values back to the user
 static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
@@ -51,6 +54,45 @@ static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, value,
 				 sizeof(btRGBArray));
+}
+
+//nrf connect app writes to us
+static ssize_t writeMode(struct bt_conn *conn,
+				     const struct bt_gatt_attr *attr,
+				     const void *buf, uint16_t len, uint16_t offset,
+				     uint8_t flags)
+{
+	uint8_t *value = attr->user_data;
+
+	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
+		/* Write Request received. Reject it since this Characteristic
+		 * only accepts Write Without Response.
+		 */
+		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
+	}
+
+	if (offset + len > BT_ARRAY_SIZE) {
+		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	}
+
+	memcpy(value + offset, buf, len);
+	value[offset + len] = 0;
+
+    //btRGBArray will be set. make sure modes that use in in modes.c can access it
+    
+    setMode(btModeArray[0]); //TODO check input
+
+	return len;
+}
+
+//sends rgb values back to the user
+static ssize_t readMode(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+			   void *buf, uint16_t len, uint16_t offset)
+{
+	uint8_t currentMode = getMode();
+
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, &currentMode,
+				 sizeof(currentMode));
 }
 
 //custom string
@@ -64,6 +106,8 @@ static ssize_t readString(struct bt_conn *conn,
                              description, strlen(description));
 }
 
+
+
 //advertising struct
 static const struct bt_data ad[] = {
 	//general advertisment with bluetooth "low energy"
@@ -76,17 +120,26 @@ static const struct bt_data ad[] = {
 };
 
 //TODO make this actually correct
-static const struct bt_uuid_128 vnd_write_cmd_uuid = BT_UUID_INIT_128(
+static const struct bt_uuid_128 color_write_cmd_uuid = BT_UUID_INIT_128(
 	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
 	BT_UUID_128_ENCODE(0x000000001,0x1212,0xEFDE,0x1523,0x785FEABCD123));
+
+static const struct bt_uuid_128 mode_write_cmd_uuid = BT_UUID_INIT_128(
+	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
+	BT_UUID_128_ENCODE(0x000000002,0x1212,0xEFDE,0x1523,0x785FEABCD123));
 
 /* Vendor Primary Service Declaration */
 BT_GATT_SERVICE_DEFINE(custom_srv,
 	BT_GATT_PRIMARY_SERVICE(BT_UUID_MY_CUSTOM_SERVICE),
-	BT_GATT_CHARACTERISTIC(&vnd_write_cmd_uuid.uuid,
+	BT_GATT_CHARACTERISTIC(&color_write_cmd_uuid.uuid,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
 			       readColor, writeColor, &btRGBArray),
+    BT_GATT_CHARACTERISTIC(&mode_write_cmd_uuid.uuid,
+			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
+			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
+			       readMode, writeMode, &btModeArray),
+
     //BT send string
 	BT_GATT_DESCRIPTOR(BT_UUID_GATT_CUD, BT_GATT_PERM_READ, 
                        readString, NULL, "LED Array"),
