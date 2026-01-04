@@ -10,7 +10,7 @@ void modeExec();
 void modeInit(int mode);
 
 void setMainColor(uint8_t red, uint8_t green, uint8_t blue);
-int getMainColor();
+uint8_t* getMainColor(void);
 
 void setMode(int mode);
 int getMode();

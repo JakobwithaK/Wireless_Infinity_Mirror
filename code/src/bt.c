@@ -8,10 +8,9 @@
 #include "bt.h"
 #include "modes.h"
 
-#define BT_ARRAY_SIZE 3
+#define BT_COLOR_SIZE 3 //TODO name
 volatile bool bleReady = false;
-uint8_t btRGBArray[3] = {50, 0, 0};
-uint8_t btModeArray[1] = {0};
+#define BT_MODE_SIZE 1
 
 //TODO make this actually correct
 #define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef0)
@@ -23,7 +22,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 				     const void *buf, uint16_t len, uint16_t offset,
 				     uint8_t flags)
 {
-	uint8_t *value = attr->user_data;
+	const uint8_t *data = buf;
 
 	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
 		/* Write Request received. Reject it since this Characteristic
@@ -32,16 +31,11 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_ARRAY_SIZE) {
+	if (offset + len > BT_COLOR_SIZE) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
-
-	memcpy(value + offset, buf, len);
-	value[offset + len] = 0;
-
-    //btRGBArray will be set. make sure modes that use in in modes.c can access it
-    
-    setMainColor(btRGBArray[0], btRGBArray[1], btRGBArray[2]); //TODO check input
+    printk("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
+    setMainColor(data[0], data[1], data[2]); //TODO check input
 
 	return len;
 }
@@ -50,10 +44,10 @@ static ssize_t writeColor(struct bt_conn *conn,
 static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
-	const char *value = attr->user_data;
+	uint8_t *color = getMainColor();
 
-	return bt_gatt_attr_read(conn, attr, buf, len, offset, value,
-				 sizeof(btRGBArray));
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, color,
+				 BT_COLOR_SIZE);
 }
 
 //nrf connect app writes to us
@@ -62,7 +56,7 @@ static ssize_t writeMode(struct bt_conn *conn,
 				     const void *buf, uint16_t len, uint16_t offset,
 				     uint8_t flags)
 {
-	uint8_t *value = attr->user_data;
+	const uint8_t *data = buf;
 
 	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
 		/* Write Request received. Reject it since this Characteristic
@@ -71,16 +65,12 @@ static ssize_t writeMode(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_ARRAY_SIZE) {
+	if (offset + len > BT_MODE_SIZE) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
 
-	memcpy(value + offset, buf, len);
-	value[offset + len] = 0;
-
-    //btRGBArray will be set. make sure modes that use in in modes.c can access it
-    
-    setMode(btModeArray[0]); //TODO check input
+    printk("set mode to : %d\n", data[0]);
+    setMode(data[0]); //TODO check input
 
 	return len;
 }
@@ -134,11 +124,11 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
 	BT_GATT_CHARACTERISTIC(&color_write_cmd_uuid.uuid,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
-			       readColor, writeColor, &btRGBArray),
+			       readColor, writeColor, NULL),
     BT_GATT_CHARACTERISTIC(&mode_write_cmd_uuid.uuid,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
-			       readMode, writeMode, &btModeArray),
+			       readMode, writeMode, NULL),
 
     //BT send string
 	BT_GATT_DESCRIPTOR(BT_UUID_GATT_CUD, BT_GATT_PERM_READ, 
