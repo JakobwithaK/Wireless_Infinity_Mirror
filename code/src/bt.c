@@ -112,13 +112,13 @@ static const struct bt_data ad[] = {
 //TODO make this actually correct
 static const struct bt_uuid_128 color_write_cmd_uuid = BT_UUID_INIT_128(
 	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
-	BT_UUID_128_ENCODE(0x000000001,0x1212,0xEFDE,0x1523,0x785FEABCD123));
+	BT_UUID_128_ENCODE(0x00000001,0x1212,0xEFDE,0x1523,0x785FEABCD123));
 
 static const struct bt_uuid_128 mode_write_cmd_uuid = BT_UUID_INIT_128(
 	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
-	BT_UUID_128_ENCODE(0x000000002,0x1212,0xEFDE,0x1523,0x785FEABCD123));
+	BT_UUID_128_ENCODE(0x00000002,0x1212,0xEFDE,0x1523,0x785FEABCD123));
 
-/* Vendor Primary Service Declaration */
+/* Primary Service Declaration */
 BT_GATT_SERVICE_DEFINE(custom_srv,
 	BT_GATT_PRIMARY_SERVICE(BT_UUID_MY_CUSTOM_SERVICE),
 	BT_GATT_CHARACTERISTIC(&color_write_cmd_uuid.uuid,
@@ -187,7 +187,8 @@ int isBtReady(void){
 
 int btStartAdvertising(void){
 	//start advertising											// v area for second advertising array
-    int ret = bt_le_adv_start(BT_LE_ADV_CONN_NAME, ad, ARRAY_SIZE(ad), NULL, 0);
+    struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN, BT_LE_ADV_OPT_USE_NAME, NULL, NULL);
+    int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
 	if(ret) {
 		printk("advertising failed to start (ret %d)\n", ret);
 		return -1;
