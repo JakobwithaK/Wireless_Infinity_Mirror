@@ -16,7 +16,9 @@ volatile bool bleReady = false;
 #define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef0)
 #define BT_UUID_MY_CUSTOM_SERVICE BT_UUID_DECLARE_128(BT_UUID_CUSTOM_SERVICE_VAL)
 
-//nrf connect app writes to us
+/**
+ * @brief GATT write callback for color characteristic
+ */
 static ssize_t writeColor(struct bt_conn *conn,
 				     const struct bt_gatt_attr *attr,
 				     const void *buf, uint16_t len, uint16_t offset,
@@ -35,12 +37,14 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
     printk("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
-    setMainColor(data[0], data[1], data[2]); //TODO check input
+    setMainColor(data[0], data[1], data[2]);
 
 	return len;
 }
 
-//sends rgb values back to the user
+/**
+ * @brief GATT read callback for color characteristic
+ */
 static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
@@ -50,7 +54,9 @@ static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 				 BT_COLOR_SIZE);
 }
 
-//nrf connect app writes to us
+/**
+ * @brief GATT write callback for mode characteristic
+ */
 static ssize_t writeMode(struct bt_conn *conn,
 				     const struct bt_gatt_attr *attr,
 				     const void *buf, uint16_t len, uint16_t offset,
@@ -70,12 +76,14 @@ static ssize_t writeMode(struct bt_conn *conn,
 	}
 
     printk("set mode to : %d\n", data[0]);
-    setMode(data[0]); //TODO check input
+    setMode(data[0]);
 
 	return len;
 }
 
-//sends rgb values back to the user
+/**
+ * @brief GATT read callback for mode characteristic
+ */
 static ssize_t readMode(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
@@ -85,7 +93,9 @@ static ssize_t readMode(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 				 sizeof(currentMode));
 }
 
-//custom string
+/**
+ * @brief GATT read callback for custom string descriptor
+ */
 static ssize_t readString(struct bt_conn *conn,
                                      const struct bt_gatt_attr *attr,
                                      void *buf, uint16_t len, uint16_t offset)
@@ -135,7 +145,9 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
                        readString, NULL, "LED Array"),
 );
 
-//callback when ble is connected
+/**
+ * @brief Callback when BLE connection is established
+ */
 static void connected(struct bt_conn *conn, uint8_t err)
 {
 	if (err) {
@@ -145,7 +157,9 @@ static void connected(struct bt_conn *conn, uint8_t err)
 	}
 }
 
-//callback when ble is disconnected
+/**
+ * @brief Callback when BLE connection is lost
+ */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
 	printk("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
@@ -157,7 +171,9 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 };
 
 
-//callback, bt is initialized in the background
+/**
+ * @brief Callback when Bluetooth is ready
+ */
 static void btReady(int err){
 	if (err) {
 		printk("Bluetooth en return (err %d)\n", err);
@@ -167,7 +183,11 @@ static void btReady(int err){
 }
 
 
-//initialize bluetooth
+/**
+ * @brief Initialize Bluetooth stack
+ *
+ * @return 0 on success, negative error code on failure
+ */
 int btInit(void){
 	printk("Bluetooth init\n");
 	int err;
@@ -180,14 +200,24 @@ int btInit(void){
 	return 0;
 }
 
-//check if bluetooth is ready. 1 for ready 0 for not ready
+/**
+ * @brief Check if Bluetooth is ready
+ *
+ * @return 1 if ready, 0 otherwise
+ */
 int isBtReady(void){
 	return bleReady;
 }
 
+/**
+ * @brief Start Bluetooth LE advertising
+ *
+ * @return 0 on success, -1 on failure
+ */
 int btStartAdvertising(void){
 	//start advertising											// v area for second advertising array
-    struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN, BT_LE_ADV_OPT_USE_NAME, NULL, NULL);
+    //int ret = bt_le_adv_start(BT_LE_ADV_CONN_NAME, ad, ARRAY_SIZE(ad), NULL, 0);
+	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x0640, 0x0C80, NULL); // 1 to 2 second advertising interval
     int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
 	if(ret) {
 		printk("advertising failed to start (ret %d)\n", ret);

@@ -3,8 +3,6 @@
 
 #include <zephyr/kernel.h>
 
-extern uint8_t btRGBArray[];
-
 int btInit(void);
 int isBtReady(void);
 int btStartAdvertising(void);
