@@ -1,0 +1,27 @@
+nrf52840 pro micro. A very cheap, small dev board with a ble antennae and built in battery charging. Very nice to reduce module count
+WS2812B-ECO. slightly more energy efficient RGB Leds. The strip is cut into segments and soldered to the controller board. 
+ICS-43434. A potential mems microphone that has cheap pre made modules. Better performance/power consumption than the older INMP441
+	I did see some microphones with very low power "wake up" modes (Acoustic Activity Detect from TDK). these look new and do not have dev boards
+Some kind of lithium battery. Must have built in protection. Likely a pouch to keep the infinity mirror more flat. 
+
+custom 3d printed housing
+3 inch diameter mirror
+3 inch diameter clear acrylic
+"1- way" mirror film. Attached to the clear acrylic.
+
+
+
+nrf52840 pro micro schematic and layout remade:
+https://github.com/sasodoma/nrf52840-promicro/blob/main/schematic.png
+
+nice docs. check alternative section specifically for issues with certain boards:
+https://github.com/joric/nrfmicro/wiki
+
+pro micro zephyr link:
+https://docs.zephyrproject.org/latest/boards/others/promicro_nrf52840/doc/index.html
+
+zephyr BLE example:
+https://docs.zephyrproject.org/latest/samples/bluetooth/peripheral/README.html
+
+testing pro micros:
+https://www.beachyuk.com/blog/connecting-and-testing-promicro-nrf52840-clones

@@ -12,4 +12,5 @@ uint8_t* getMainColor(void);
 
 void setMode(int mode);
 uint8_t getMode(void);
+int micInit(void);
 #endif /* SRC_BT_H_ */

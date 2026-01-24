@@ -3,8 +3,12 @@
 
 #include <zephyr/kernel.h>
 
+
 int btInit(void);
 int isBtReady(void);
 int btStartAdvertising(void);
+void restart_adv_handler(struct k_work *work);
+extern struct k_work adv_work;
 
 #endif /* SRC_BT_H_ */
+

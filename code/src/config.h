@@ -13,10 +13,11 @@ typedef enum{
     MODE_SPINNING_MARQUEE,
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
+    MODE_VOLUME_LED,
 
     NUM_MODES
 }   modesList;
-#define DEFAULT_MODE MODE_COLOR_CRASH
+#define DEFAULT_MODE MODE_RAINBOW_FADE
 
 struct RainbowFade{
     uint8_t hue;
@@ -72,6 +73,12 @@ struct ColorCrash{
     uint8_t fadeVal;
 };
 
+struct VolumeLed{
+    uint8_t frameCount;
+    uint32_t rms_accumulator;
+    uint16_t sample_count;
+};
+
 struct AnimationState {
     volatile uint8_t currMode;     
     //uint32_t frame;  
@@ -87,6 +94,7 @@ struct AnimationState {
         struct SpinningMarquee spinningMarquee;
         struct BugRandom bugRandom;
         struct ColorCrash colorCrash;
+        struct VolumeLed volumeLed;
     } data;
 };
 

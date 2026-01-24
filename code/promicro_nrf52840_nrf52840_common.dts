@@ -14,7 +14,7 @@
 #include <zephyr/dt-bindings/led/led.h>
 #include <zephyr/dt-bindings/gpio/gpio.h>
 #include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
-
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
 / {
 	model = "Pro Micro nRF52840";
 	compatible = "others,promicro-nrf52840";
@@ -24,6 +24,10 @@
 		zephyr,flash = &flash0;
 		zephyr,ieee802154 = &ieee802154;
 		zephyr,bt-hci = &bt_hci_controller;
+	};
+
+	zephyr,user {
+		io-channels = <&adc 0>;
 	};
 
 	leds {
@@ -42,6 +46,14 @@
 		};
 	};
 
+	gpio_ctrl {
+		compatible = "gpio-keys"; 
+		ext_vcc_node: ext_vcc_node_0 {
+			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+			label = "External VCC control. GND to turn off";
+		};
+	};
+
 	aliases {
 		led0 = &led0;
 		pwm-led0 = &red_pwm_led;
@@ -52,11 +64,26 @@
 		watchdog0 = &wdt0;
 		led-strip = &led_strip;
 		i2s = &i2s0;
+		ext-vcc = &ext_vcc_node;
 	};
 };
 
 &adc {
 	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* VDDH internal channel configuration */
+
+	//channel 0
+	channel@0 {
+		reg = <0>;
+		zephyr,input-positive = <NRF_SAADC_VDDHDIV5>;
+		zephyr,gain = "ADC_GAIN_1_6"; // gain of 1/6
+		zephyr,reference = "ADC_REF_INTERNAL"; /* 0.6V internal ref*/
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
 };
 
 &gpiote {
@@ -75,6 +102,8 @@
 &gpio1 {
 	status = "okay";
 };
+
+
 
 &uart0 {
 	compatible = "nordic,nrf-uarte";

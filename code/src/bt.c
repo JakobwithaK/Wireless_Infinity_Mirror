@@ -157,12 +157,34 @@ static void connected(struct bt_conn *conn, uint8_t err)
 	}
 }
 
+
+/* 1. Define the work structure */
+struct k_work adv_work;
+
+/* 2. Define the function that actually starts advertising */
+void restart_adv_handler(struct k_work *work)
+{
+    // A small delay to let the stack breathe
+    k_sleep(K_MSEC(10)); 
+    
+    bt_le_adv_stop();
+	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x0640, 0x0C80, NULL); // 1 to 2 second advertising interval
+    int err = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
+    if (err) {
+        printk("Restart failed: %d\n", err);
+    } else {
+        printk("Advertising restarted successfully\n");
+    }
+}
+
 /**
  * @brief Callback when BLE connection is lost
  */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
 	printk("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
+	// start advertising again
+	k_work_submit(&adv_work);
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {

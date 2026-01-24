@@ -10,4 +10,6 @@ target_sources(app PRIVATE
     src/modes.c
     src/color_utils.c
     src/config.c
+    src/batt.c
+    src/reg3v3.c
 )

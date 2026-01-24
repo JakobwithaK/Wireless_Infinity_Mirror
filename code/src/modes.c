@@ -1,10 +1,13 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 #include <zephyr/device.h>
+#include <zephyr/audio/codec.h>
+#include <zephyr/drivers/i2s.h>
 #include "modes.h"
 #include "color_utils.h"
 #include "config.h"
 #include <zephyr/random/random.h>
+#include <math.h>
 
 
 /* ==================== LED Strip Configuration ==================== */
@@ -21,10 +24,13 @@
 static const struct device *const strip = DEVICE_DT_GET(STRIP_NODE);
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 
+
+
 /* ==================== Thread Configuration ==================== */
 #define STACKSIZE 1024  /* RAM in bytes reserved for thread stack */
 #define PRIORITY 7
 K_SEM_DEFINE(strip_ready_sem, 0, 1);
+
 
 /* ==================== Global State ==================== */
 struct AnimationState animationState = {0};
@@ -292,6 +298,8 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
     state->frameCount++;
 }
 
+
+
 //run at start of each mode
 /**
  * @brief Initialize the animation state for a specific mode
@@ -359,6 +367,7 @@ void modeThread(void){
     k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
     printk("Mode Exec going now\n");
     
+    
 
     animationState.currMode = DEFAULT_MODE;  
     
@@ -397,13 +406,12 @@ void modeThread(void){
             case MODE_COLOR_CRASH:
                 modeColorCrash(animationState.mainColor, animationState.secondaryColor, &animationState.data.colorCrash);
                 break;
- 
             default:
                 modeRainbowFade(&animationState.data.rainbowFade);
                 printk("Unknown mode: %d\n", animationState.currMode);
             break;
         }
-        k_sleep(K_MSEC(DEFAULT_SPEED));
+        k_sleep(K_MSEC(1));
     }
 
 }
@@ -474,6 +482,8 @@ int ledStripInit(void){
 		return -1;
 	}
 }
+
+
 
 
 // start modeThread thread

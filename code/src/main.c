@@ -17,10 +17,10 @@
 #include <zephyr/bluetooth/hci.h> //TODO why
 
 
-
-
 #include "bt.h"
 #include "modes.h"
+#include "batt.h"
+#include "reg3v3.h"
 
 /* 1000 msec = 1 sec */
 #define SLEEP_TIME_MS   1000
@@ -36,8 +36,6 @@ static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(LED0_NODE, gpios);
 
 //////////////// WS2812B//////////////////
 uint8_t battery_level = 100;
-
-
 
 
 int init_gpio(void){
@@ -59,7 +57,7 @@ int init_gpio(void){
 
 int main(void)
 {
-
+	printk("starting...\n");
 	if (init_gpio() != 0){
 		printk("gpio init fail\n");
 		return 0;
@@ -77,16 +75,27 @@ int main(void)
 
 	while(!isBtReady()){
 		printk("Bluetooth not ready\n");
-		k_msleep(SLEEP_TIME_MS);
+		k_msleep(SLEEP_TIME_MS); //TODO?
 	}
 
 	if(btStartAdvertising() != 0){
 		printk("bt advertising fail\n");
 		return 0;
 	}
-	printk("started advertising Bluetooth\n");
 
+	if (battVoltageInit() != 0){
+		printk("VDDH ADC init failed\n");
+		return 0;
+	}
 	
+
+	if (!initReg3v3()){
+		printk("3V3 Regulator gpio init failed\n");
+		return 0;
+	}
+
+	k_work_init(&adv_work, restart_adv_handler);
+	printk("started advertising Bluetooth\n");
 	
 
 	// 3. Start the exec thread now that we are ready
@@ -94,6 +103,7 @@ int main(void)
 	printk("started Mode thread\n");
 
 	int batteryLevel = 80;
+	int setOn = 0;
 
 	while (1) {
 		if(batteryLevel < 25){
@@ -102,7 +112,17 @@ int main(void)
 			batteryLevel--;
 		}
 		bt_bas_set_battery_level(batteryLevel);
-		k_sleep(K_MSEC(1000)); // I can just return here if I need
+		k_sleep(K_MSEC(1000)); // I can just make everything threads and return if I want
+		getBattVoltage();
+		if(setOn){
+			reg3v3On();
+			setOn = 0;
+			printk("3v3 on\n");
+		} else{
+			reg3v3Off();
+			printk("3v3 off\n");
+			setOn = 1;
+		}
 	}
 	return 0;
 }
