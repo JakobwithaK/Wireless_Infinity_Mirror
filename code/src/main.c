@@ -20,7 +20,8 @@
 #include "bt.h"
 #include "modes.h"
 #include "batt.h"
-#include "reg3v3.h"
+#include "pm.h"
+#include "common.h"
 
 /* 1000 msec = 1 sec */
 #define SLEEP_TIME_MS   1000
@@ -58,17 +59,17 @@ int init_gpio(void){
 int main(void)
 {
 	printk("starting...\n");
-	if (init_gpio() != 0){
+	if (init_gpio() != 0){ //TODO rm
 		printk("gpio init fail\n");
 		return 0;
 	}
 	
-	if (btInit() != 0){
+	if (btInit() != OK){
 		printk("bt init fail\n");
 		return 0;
 	}
 
-	if (ledStripInit() != 0){ //TODO can move this into the thread and get rid of sempahore
+	if (ledStripInit() != OK){ //TODO can move this into the thread and get rid of sempahore
 		printk("LED strip init fail\n");
 		return 0;
 	}
@@ -78,32 +79,35 @@ int main(void)
 		k_msleep(SLEEP_TIME_MS); //TODO?
 	}
 
-	if(btStartAdvertising() != 0){
+	if(btStartAdvertising() != OK){
 		printk("bt advertising fail\n");
 		return 0;
 	}
 
-	if (battVoltageInit() != 0){
+	if (battVoltageInit() != OK){
 		printk("VDDH ADC init failed\n");
 		return 0;
 	}
 	
 
-	if (!initReg3v3()){
+	if (initReg3v3() != OK){
 		printk("3V3 Regulator gpio init failed\n");
 		return 0;
 	}
 
+	if (initMic() != OK){
+		printk("3V3 Regulator gpio init failed\n");
+		return 0;
+	}
+	//bind work item to handler function
 	k_work_init(&adv_work, restart_adv_handler);
 	printk("started advertising Bluetooth\n");
-	
 
 	// 3. Start the exec thread now that we are ready
     k_sem_give(&strip_ready_sem);
 	printk("started Mode thread\n");
 
 	int batteryLevel = 80;
-	int setOn = 0;
 
 	while (1) {
 		if(batteryLevel < 25){
@@ -111,18 +115,10 @@ int main(void)
 		}else{
 			batteryLevel--;
 		}
-		bt_bas_set_battery_level(batteryLevel);
+		bt_bas_set_battery_level(batteryLevel); 
 		k_sleep(K_MSEC(1000)); // I can just make everything threads and return if I want
-		getBattVoltage();
-		if(setOn){
-			reg3v3On();
-			setOn = 0;
-			printk("3v3 on\n");
-		} else{
-			reg3v3Off();
-			printk("3v3 off\n");
-			setOn = 1;
-		}
+		//getBattVoltage();
+
 	}
 	return 0;
 }

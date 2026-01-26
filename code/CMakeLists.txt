@@ -11,5 +11,6 @@ target_sources(app PRIVATE
     src/color_utils.c
     src/config.c
     src/batt.c
-    src/reg3v3.c
+    src/pm.c
+    src/common.c
 )

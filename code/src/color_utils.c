@@ -3,7 +3,7 @@
 #include "color_utils.h"
 
 
-
+//TODO combine into led_strip.c with things in mode.c and pm.c
 //TODO put in a configure script or something
 #define STRIP_NUM_PIXELS 7
 

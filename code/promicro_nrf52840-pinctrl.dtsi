@@ -91,9 +91,10 @@
 	i2s_sleep: i2s_sleep {
 		group1 {
 			psels = <NRF_PSEL(I2S_SCK_M, 0, 20)>,
-				<NRF_PSEL(I2S_SDOUT, 0, 2)>,
+				<NRF_PSEL(I2S_SDOUT, 0, 22)>,
 				//<NRF_PSEL(I2S_SDIN, 0, 21)>,
 				<NRF_PSEL(I2S_LRCK_M, 0, 23)>;
+			//set pins to high impedance input
 			low-power-enable;
 		};
 	};

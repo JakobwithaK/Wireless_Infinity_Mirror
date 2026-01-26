@@ -1,3 +1,8 @@
+/*
+    modes.c
+    This file controls the LED strip with several mode options. 
+*/
+
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 #include <zephyr/device.h>
@@ -6,6 +11,8 @@
 #include "modes.h"
 #include "color_utils.h"
 #include "config.h"
+#include "common.h"
+
 #include <zephyr/random/random.h>
 #include <math.h>
 
@@ -51,8 +58,8 @@ static inline void fadePixels(uint8_t fadeVal) {
 /**
  * @brief update led strip with values in the pixels[] array
  */
-static inline void updateStrip(void) {
-    led_strip_update_rgb(strip, pixels, STRIP_NUM_PIXELS);
+static inline void updateStrip(struct led_rgb *pixelValues) {
+    led_strip_update_rgb(strip, pixelValues, STRIP_NUM_PIXELS);
 }
 
 
@@ -70,7 +77,7 @@ static void modeRainbowFade(struct RainbowFade *state) {
             HSVToRGB(state->hue, 255, MAX_BRIGHT, &pixels[i]);
         }
 
-        updateStrip();
+        updateStrip(pixels);
         state->hue += step; //automatically resets after 255 (max hue value)
     }
     state->frameCount++;
@@ -94,7 +101,7 @@ void modeSmoothComet(struct led_rgb mainColor, struct SmoothComet *state) {
         pixels[state->head] = mainColor;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -121,7 +128,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -157,7 +164,7 @@ void modeRainbowSparkle(struct RainbowSparkle *state) {
         HSVToRGB(hue, 255, brightness, &pixels[i]);
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -185,7 +192,7 @@ void modeSmoothColorComet(struct SmoothColorComet *state) {
         pixels[state->head] = state->currColor;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -231,7 +238,7 @@ void modeSpinningMarquee(struct led_rgb mainColor, struct SpinningMarquee *state
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -258,7 +265,7 @@ void modeBugRandom(struct led_rgb mainColor, struct BugRandom *state) {
         pixels[led] = mainColor;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -294,7 +301,7 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
         state->headB = (state->headB + 1) % STRIP_NUM_PIXELS;
     }
 
-    updateStrip();
+    updateStrip(pixels);
     state->frameCount++;
 }
 
@@ -354,6 +361,7 @@ static void modeInit(uint8_t mode){
             animationState.data.colorCrash.fadeVal = 220;
             break;
         default:
+            animationState.data.rainbowFade.moveInterval = 1;
             break;
     }
 }
@@ -368,7 +376,7 @@ void modeThread(void){
     printk("Mode Exec going now\n");
     
     
-
+    //TODO get from EEPROM
     animationState.currMode = DEFAULT_MODE;  
     
     //set default color TODO get from virt EEPROM
@@ -411,7 +419,7 @@ void modeThread(void){
                 printk("Unknown mode: %d\n", animationState.currMode);
             break;
         }
-        k_sleep(K_MSEC(1));
+        k_sleep(K_MSEC(DEFAULT_SPEED));
     }
 
 }
@@ -468,18 +476,16 @@ uint8_t getMode(void){
 /**
  * @brief Initialize the LED strip device
  *
- * @return 0 on success, -1 on failure
+ * @return ERROR or OK
  */
 int ledStripInit(void){
-    
-    //setMainColor(MAX_BRIGHT, 0, 0); //default main color to red TODO rm
 
     if (device_is_ready(strip)) {
 		printk("Found LED strip device %s\n", strip->name);
-        return 0;
+        return OK;
 	} else {
 		printk("LED strip device %s is not ready\n", strip->name);
-		return -1;
+		return ERROR;
 	}
 }
 

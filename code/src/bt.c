@@ -7,14 +7,17 @@
 #include <zephyr/bluetooth/hci.h> //TODO why
 #include "bt.h"
 #include "modes.h"
+#include "common.h"
+#include "pm.h"
 
-#define BT_COLOR_SIZE 3 //TODO name
-volatile bool bleReady = false;
+#define BT_COLORS 3 //TODO name
 #define BT_MODE_SIZE 1
+#define BT_SETTINGS 8
 
-//TODO make this actually correct
-#define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef0)
+#define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0xb4e1ba00, 0x7c45, 0x422c, 0x8060, 0x48b6f1640c6a)
 #define BT_UUID_MY_CUSTOM_SERVICE BT_UUID_DECLARE_128(BT_UUID_CUSTOM_SERVICE_VAL)
+
+volatile bool bleReady = false;
 
 /**
  * @brief GATT write callback for color characteristic
@@ -33,7 +36,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_COLOR_SIZE) {
+	if (offset + len > BT_COLORS) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
     printk("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
@@ -51,7 +54,7 @@ static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	uint8_t *color = getMainColor();
 
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, color,
-				 BT_COLOR_SIZE);
+				 BT_COLORS);
 }
 
 /**
@@ -94,6 +97,68 @@ static ssize_t readMode(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 }
 
 /**
+ * @brief GATT write callback for mode characteristic
+ */
+static ssize_t writeSettings(struct bt_conn *conn,
+				     const struct bt_gatt_attr *attr,
+				     const void *buf, uint16_t len, uint16_t offset,
+				     uint8_t flags)
+{
+	const uint8_t *data = buf;
+
+	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
+		/* Write Request received. Reject it since this Characteristic
+		 * only accepts Write Without Response.
+		 */
+		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
+	}
+
+	if (offset + len > BT_SETTINGS) {
+		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	}
+
+    printk("setting 0: %d\n", data[0]);
+	printk("setting 1: %d\n", data[1]);
+	printk("setting 2: %d\n", data[2]);
+	printk("setting 3: %d\n", data[3]);
+	printk("setting 4: %d\n", data[4]);
+	printk("setting 5: %d\n", data[5]);
+	printk("setting 6: %d\n", data[6]);
+	printk("setting 7: %d\n", data[7]);
+
+	//TODO rm
+	if(data[0] == 1){
+		ledStripOn();
+	}
+	if(data[0] == 2){
+		ledStripOff();
+	}
+	if(data[0] == 3){
+		fullShutOff();
+	}
+
+	
+    //setSettings(data[0]); //TODO
+
+	return len;
+}
+
+/**
+ * @brief GATT read callback for mode characteristic
+ */
+static ssize_t readSettings(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+			   void *buf, uint16_t len, uint16_t offset)
+{
+	//TODO
+	//uint8_t currentMode = getSettings();
+
+	uint8_t currentMode = 0;
+
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, &currentMode,
+				 sizeof(currentMode));
+}
+
+/**
  * @brief GATT read callback for custom string descriptor
  */
 static ssize_t readString(struct bt_conn *conn,
@@ -114,19 +179,26 @@ static const struct bt_data ad[] = {
 	BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
 	//list of services advertised
 	//Battery level, custom service
-	//TODO CTRL click to see list of services
+	//CTRL click "BT_UUID_BAS_VAL" to see list of services
 	BT_DATA_BYTES(BT_DATA_UUID16_ALL, BT_UUID_16_ENCODE(BT_UUID_BAS_VAL)), 
 	BT_DATA_BYTES(BT_DATA_UUID128_ALL, BT_UUID_CUSTOM_SERVICE_VAL)
 };
 
-//TODO make this actually correct
+
 static const struct bt_uuid_128 color_write_cmd_uuid = BT_UUID_INIT_128(
-	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
-	BT_UUID_128_ENCODE(0x00000001,0x1212,0xEFDE,0x1523,0x785FEABCD123));
+	BT_UUID_128_ENCODE(0xb4e1ba01,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
 
 static const struct bt_uuid_128 mode_write_cmd_uuid = BT_UUID_INIT_128(
-	//BT_UUID_128_ENCODE(0x12345678, 0x1234, 0x5678, 0x1234, 0x56789abcdef4));
-	BT_UUID_128_ENCODE(0x00000002,0x1212,0xEFDE,0x1523,0x785FEABCD123));
+	BT_UUID_128_ENCODE(0xb4e1ba02,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
+
+static const struct bt_uuid_128 settings_cmd_uuid = BT_UUID_INIT_128(
+	BT_UUID_128_ENCODE(0xb4e1ba03,0x7c45,0x422c,0x8060,0x48b6f1640c6a)); 
+
+static const struct bt_uuid_128 custom_string_uuid = BT_UUID_INIT_128(
+	BT_UUID_128_ENCODE(0xb4e1ba04,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
+
+static const struct bt_uuid_128 power_mode_uuid = BT_UUID_INIT_128(
+	BT_UUID_128_ENCODE(0xb4e1ba04,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
 
 /* Primary Service Declaration */
 BT_GATT_SERVICE_DEFINE(custom_srv,
@@ -139,10 +211,16 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
 			       readMode, writeMode, NULL),
+	BT_GATT_CHARACTERISTIC(&settings_cmd_uuid.uuid,
+			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
+			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
+			       readSettings, writeSettings, NULL), 
 
-    //BT send string
-	BT_GATT_DESCRIPTOR(BT_UUID_GATT_CUD, BT_GATT_PERM_READ, 
-                       readString, NULL, "LED Array"),
+// Use your custom characteristic UUID here
+    BT_GATT_CHARACTERISTIC(&custom_string_uuid.uuid,
+                           BT_GATT_CHRC_READ,
+                           BT_GATT_PERM_READ,
+                           readString, NULL, "LED Array"),
 );
 
 /**
@@ -158,23 +236,20 @@ static void connected(struct bt_conn *conn, uint8_t err)
 }
 
 
-/* 1. Define the work structure */
+
 struct k_work adv_work;
 
-/* 2. Define the function that actually starts advertising */
+/**
+ * @brief Callback when BLE connection is lost
+ */
 void restart_adv_handler(struct k_work *work)
 {
-    // A small delay to let the stack breathe
     k_sleep(K_MSEC(10)); 
-    
     bt_le_adv_stop();
-	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x0640, 0x0C80, NULL); // 1 to 2 second advertising interval
-    int err = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
-    if (err) {
-        printk("Restart failed: %d\n", err);
-    } else {
-        printk("Advertising restarted successfully\n");
-    }
+	k_sleep(K_MSEC(10)); 
+	btStartAdvertising();
+    printk("Advertising restarted \n");
+    
 }
 
 /**
@@ -183,7 +258,7 @@ void restart_adv_handler(struct k_work *work)
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
 	printk("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
-	// start advertising again
+	// schedue item to start advertising again
 	k_work_submit(&adv_work);
 }
 
@@ -208,7 +283,7 @@ static void btReady(int err){
 /**
  * @brief Initialize Bluetooth stack
  *
- * @return 0 on success, negative error code on failure
+ * @return ERROR or OK
  */
 int btInit(void){
 	printk("Bluetooth init\n");
@@ -219,7 +294,7 @@ int btInit(void){
 		printk("Bluetooth init failed (err %d)\n", err);
 		return err;
 	}
-	return 0;
+	return OK;
 }
 
 /**
@@ -234,7 +309,7 @@ int isBtReady(void){
 /**
  * @brief Start Bluetooth LE advertising
  *
- * @return 0 on success, -1 on failure
+ * @return ERROR or OK
  */
 int btStartAdvertising(void){
 	//start advertising											// v area for second advertising array
@@ -243,7 +318,38 @@ int btStartAdvertising(void){
     int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
 	if(ret) {
 		printk("advertising failed to start (ret %d)\n", ret);
-		return -1;
+		return ERROR;
 	}
-    return 0;
+    return OK;
+}
+
+/**
+ * @brief Stop Bluetooth LE advertising
+ *
+ * @return ERROR or OK
+ */
+int btStopAdvertising(void){
+	int ret = bt_le_adv_stop();
+    if (ret) {
+        printk("advertising failed to stop (ret %d)\n", ret);
+		return ERROR;
+    }
+	return OK;
+}
+
+/**
+ * @brief fully power off bluetooth
+ *
+ * @return ERROR or OK
+ */
+int btShutdown(void){
+
+	btStopAdvertising();
+
+	int ret = bt_disable();
+    if (ret) {
+        printk("bt shutdown failed (ret %d)\n", ret);
+		return ERROR;
+    }
+	return OK;
 }

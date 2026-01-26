@@ -34,37 +34,43 @@
 		compatible = "gpio-leds";
 		led0: led_0 {
 			gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
-			label = "Red LED";
+			label = "Blue LED";
 		};
 	};
 
-	pwmleds {
+	/*pwmleds {
 		compatible = "pwm-leds";
 		red_pwm_led: led_pwm_0 {
 			pwms = <&pwm0 0 PWM_MSEC(20) PWM_POLARITY_INVERTED>;
 			label = "Red PWM LED";
+			//blue LED on my board, red is charging. 
 		};
-	};
+	};*/
 
 	gpio_ctrl {
 		compatible = "gpio-keys"; 
-		ext_vcc_node: ext_vcc_node_0 {
+		ext_vcc: ext_vcc_0 {
 			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
 			label = "External VCC control. GND to turn off";
+		};
+		mic_power: mic_power_0 {
+			gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>;
+			label = "VCC for microphone";
 		};
 	};
 
 	aliases {
 		led0 = &led0;
-		pwm-led0 = &red_pwm_led;
-		red-pwm-led = &red_pwm_led;
+		//pwm-led0 = &red_pwm_led;
+		//red-pwm-led = &red_pwm_led;
 		bootloader-led0 = &led0;
 		mcuboot-led0 = &led0;
 		spi = &spi2;
 		watchdog0 = &wdt0;
 		led-strip = &led_strip;
 		i2s = &i2s0;
-		ext-vcc = &ext_vcc_node;
+		ext-vcc = &ext_vcc;
+		mic-pwr = &mic_power;
 	};
 };
 
@@ -131,7 +137,8 @@
 };
 
 &pwm0 {
-	status = "okay";
+	//status = "okay";
+	status = "disabled";
 	pinctrl-0 = <&pwm0_default>;
 	pinctrl-1 = <&pwm0_sleep>;
 	pinctrl-names = "default", "sleep";
