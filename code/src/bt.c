@@ -10,6 +10,10 @@
 #include "common.h"
 #include "pm.h"
 
+
+LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
+
+
 #define BT_COLORS 3 //TODO name
 #define BT_MODE_SIZE 1
 #define BT_SETTINGS 8
@@ -39,7 +43,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 	if (offset + len > BT_COLORS) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
-    printk("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
+    LOG_DBG("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
     setMainColor(data[0], data[1], data[2]);
 
 	return len;
@@ -78,7 +82,7 @@ static ssize_t writeMode(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
 
-    printk("set mode to : %d\n", data[0]);
+    LOG_DBG("set mode to : %d\n", data[0]);
     setMode(data[0]);
 
 	return len;
@@ -117,14 +121,14 @@ static ssize_t writeSettings(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
 
-    printk("setting 0: %d\n", data[0]);
-	printk("setting 1: %d\n", data[1]);
-	printk("setting 2: %d\n", data[2]);
-	printk("setting 3: %d\n", data[3]);
-	printk("setting 4: %d\n", data[4]);
-	printk("setting 5: %d\n", data[5]);
-	printk("setting 6: %d\n", data[6]);
-	printk("setting 7: %d\n", data[7]);
+    LOG_DBG("setting 0: %d\n", data[0]);
+	LOG_DBG("setting 1: %d\n", data[1]);
+	LOG_DBG("setting 2: %d\n", data[2]);
+	LOG_DBG("setting 3: %d\n", data[3]);
+	LOG_DBG("setting 4: %d\n", data[4]);
+	LOG_DBG("setting 5: %d\n", data[5]);
+	LOG_DBG("setting 6: %d\n", data[6]);
+	LOG_DBG("setting 7: %d\n", data[7]);
 
 	//TODO rm
 	if(data[0] == 1){
@@ -229,9 +233,9 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
 static void connected(struct bt_conn *conn, uint8_t err)
 {
 	if (err) {
-		printk("Connection failed, err 0x%02x %s\n", err, bt_hci_err_to_str(err));
+		LOG_DBG("Connection failed, err 0x%02x %s\n", err, bt_hci_err_to_str(err));
 	} else {
-		printk("Connected\n");
+		LOG_DBG("Connected\n");
 	}
 }
 
@@ -248,7 +252,7 @@ void restart_adv_handler(struct k_work *work)
     bt_le_adv_stop();
 	k_sleep(K_MSEC(10)); 
 	btStartAdvertising();
-    printk("Advertising restarted \n");
+    LOG_DBG("Advertising restarted \n");
     
 }
 
@@ -257,7 +261,7 @@ void restart_adv_handler(struct k_work *work)
  */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
-	printk("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
+	LOG_DBG("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
 	// schedue item to start advertising again
 	k_work_submit(&adv_work);
 }
@@ -273,9 +277,9 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
  */
 static void btReady(int err){
 	if (err) {
-		printk("Bluetooth en return (err %d)\n", err);
+		LOG_DBG("Bluetooth en return (err %d)\n", err);
 	}
-	printk("Bluetooth ready\n");
+	LOG_DBG("Bluetooth ready\n");
 	bleReady=true;
 }
 
@@ -286,12 +290,12 @@ static void btReady(int err){
  * @return ERROR or OK
  */
 int btInit(void){
-	printk("Bluetooth init\n");
+	LOG_DBG("Bluetooth init\n");
 	int err;
 	err = bt_enable(btReady); 
     //err = bt_enable(NULL); //make NULL to block until ready
 	if (err) {
-		printk("Bluetooth init failed (err %d)\n", err);
+		LOG_DBG("Bluetooth init failed (err %d)\n", err);
 		return err;
 	}
 	return OK;
@@ -317,7 +321,7 @@ int btStartAdvertising(void){
 	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x0640, 0x0C80, NULL); // 1 to 2 second advertising interval
     int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
 	if(ret) {
-		printk("advertising failed to start (ret %d)\n", ret);
+		LOG_DBG("advertising failed to start (ret %d)\n", ret);
 		return ERROR;
 	}
     return OK;
@@ -331,7 +335,7 @@ int btStartAdvertising(void){
 int btStopAdvertising(void){
 	int ret = bt_le_adv_stop();
     if (ret) {
-        printk("advertising failed to stop (ret %d)\n", ret);
+        LOG_DBG("advertising failed to stop (ret %d)\n", ret);
 		return ERROR;
     }
 	return OK;
@@ -348,7 +352,7 @@ int btShutdown(void){
 
 	int ret = bt_disable();
     if (ret) {
-        printk("bt shutdown failed (ret %d)\n", ret);
+        LOG_DBG("bt shutdown failed (ret %d)\n", ret);
 		return ERROR;
     }
 	return OK;

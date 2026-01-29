@@ -1,8 +1,12 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 #include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include "led_strip.h"
 #include "config.h"
+#include "common.h"
+
+LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 /* LED Strip Configuration */
 #define STRIP_NODE DT_ALIAS(led_strip)
@@ -41,10 +45,10 @@ void updateStrip(void)
 int ledStripInit(void)
 {
 	if (device_is_ready(strip)) {
-		printk("Found LED strip device %s\n", strip->name);
+		LOG_DBG("Found LED strip device %s\n", strip->name);
 		return 0;
 	} else {
-		printk("LED strip device %s is not ready\n", strip->name);
+		LOG_DBG("LED strip device %s is not ready\n", strip->name);
 		return -1;
 	}
 }

@@ -15,13 +15,15 @@
 #include <zephyr/bluetooth/services/bas.h>
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
-
+#include <zephyr/logging/log.h>
 
 #include "bt.h"
 #include "modes.h"
 #include "batt.h"
 #include "pm.h"
 #include "common.h"
+
+LOG_MODULE_REGISTER(LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 /* 1000 msec = 1 sec */
 #define SLEEP_TIME_MS   1000
@@ -47,7 +49,7 @@ int init_gpio(void){
 		return -1;
 	}
 
-	ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE);
+	ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
 	if (ret < 0) {
 		return -1;
 	}
@@ -58,54 +60,54 @@ int init_gpio(void){
 
 int main(void)
 {
-	printk("starting...\n");
+	LOG_DBG("starting...\n");
 	if (init_gpio() != 0){ //TODO rm
-		printk("gpio init fail\n");
+		LOG_DBG("gpio init fail\n");
 		return 0;
 	}
 	
 	if (btInit() != OK){
-		printk("bt init fail\n");
+		LOG_DBG("bt init fail\n");
 		return 0;
 	}
 
 	if (ledStripInit() != OK){ //TODO can move this into the thread and get rid of sempahore
-		printk("LED strip init fail\n");
+		LOG_DBG("LED strip init fail\n");
 		return 0;
 	}
 
 	while(!isBtReady()){
-		printk("Bluetooth not ready\n");
+		LOG_DBG("Bluetooth not ready\n");
 		k_msleep(SLEEP_TIME_MS); //TODO?
 	}
 
 	if(btStartAdvertising() != OK){
-		printk("bt advertising fail\n");
+		LOG_DBG("bt advertising fail\n");
 		return 0;
 	}
 
 	if (battVoltageInit() != OK){
-		printk("VDDH ADC init failed\n");
+		LOG_DBG("VDDH ADC init failed\n");
 		return 0;
 	}
 	
 
 	if (initReg3v3() != OK){
-		printk("3V3 Regulator gpio init failed\n");
+		LOG_DBG("3V3 Regulator gpio init failed\n");
 		return 0;
 	}
 
 	if (initMic() != OK){
-		printk("3V3 Regulator gpio init failed\n");
+		LOG_DBG("3V3 Regulator gpio init failed\n");
 		return 0;
 	}
 	//bind work item to handler function
 	k_work_init(&adv_work, restart_adv_handler);
-	printk("started advertising Bluetooth\n");
+	LOG_DBG("started advertising Bluetooth\n");
 
 	// 3. Start the exec thread now that we are ready
     k_sem_give(&strip_ready_sem);
-	printk("started Mode thread\n");
+	LOG_DBG("started Mode thread\n");
 
 	int batteryLevel = 80;
 

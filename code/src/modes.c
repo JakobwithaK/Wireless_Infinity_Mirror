@@ -15,7 +15,9 @@
 
 #include <zephyr/random/random.h>
 #include <math.h>
+#include <zephyr/logging/log.h>
 
+LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 /* ==================== LED Strip Configuration ==================== */
 #define STRIP_NODE		DT_ALIAS(led_strip)
@@ -316,7 +318,7 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
 static void modeInit(uint8_t mode){
 
     if (mode >= NUM_MODES) {
-        printk("Invalid mode: %d, using default\n", mode);
+        LOG_DBG("Invalid mode: %d, using default\n", mode);
         mode = DEFAULT_MODE;
     }
 
@@ -371,9 +373,9 @@ static void modeInit(uint8_t mode){
  */
 void modeThread(void){
 
-    printk("Mode Exec waiting\n");
+    LOG_DBG("Mode Exec waiting\n");
     k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
-    printk("Mode Exec going now\n");
+    LOG_DBG("Mode Exec going now\n");
     
     
     //TODO get from EEPROM
@@ -416,7 +418,7 @@ void modeThread(void){
                 break;
             default:
                 modeRainbowFade(&animationState.data.rainbowFade);
-                printk("Unknown mode: %d\n", animationState.currMode);
+                LOG_DBG("Unknown mode: %d\n", animationState.currMode);
             break;
         }
         k_sleep(K_MSEC(DEFAULT_SPEED));
@@ -457,7 +459,7 @@ uint8_t* getMainColor(void) {
  */
 void setMode(int mode){ 
     if (mode >= NUM_MODES){
-        printk("Invalid mode: %d\n", mode);
+        LOG_DBG("Invalid mode: %d\n", mode);
         return;
     }
     modeInit(mode);
@@ -481,10 +483,10 @@ uint8_t getMode(void){
 int ledStripInit(void){
 
     if (device_is_ready(strip)) {
-		printk("Found LED strip device %s\n", strip->name);
+		LOG_DBG("Found LED strip device %s\n", strip->name);
         return OK;
 	} else {
-		printk("LED strip device %s is not ready\n", strip->name);
+		LOG_DBG("LED strip device %s is not ready\n", strip->name);
 		return ERROR;
 	}
 }

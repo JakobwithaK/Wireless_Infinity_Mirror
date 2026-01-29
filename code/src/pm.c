@@ -8,10 +8,13 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/pm/pm.h>
 #include <zephyr/sys/poweroff.h>
+#include <zephyr/logging/log.h>
 #include "pm.h"
 #include "common.h"
 #include "modes.h"
 #include "bt.h"
+
+LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 static const struct gpio_dt_spec reg3v3 = GPIO_DT_SPEC_GET(DT_ALIAS(ext_vcc), gpios); 
 //TODO move this and LED strip things withim modes.c into led_strip.c

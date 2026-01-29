@@ -1,7 +1,10 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
+#include <zephyr/logging/log.h>
 #include "color_utils.h"
+#include "common.h"
 
+LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 //TODO combine into led_strip.c with things in mode.c and pm.c
 //TODO put in a configure script or something
@@ -40,7 +43,7 @@ void HSVToRGB(const uint8_t hue, const uint8_t saturation, const uint8_t brightn
 //specifically tuned for 7 leds, might need to change for different numbers
 uint8_t perfectRainbowHue(uint8_t ledNum){
     if(ledNum >= STRIP_NUM_PIXELS){
-        printk("perfectRainbowHue error number of pixels");
+        LOG_DBG("perfectRainbowHue error number of pixels");
         return 0;
     }
     /*

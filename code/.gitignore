@@ -1,0 +1,10 @@
+project_dir_shortcutz
+
+# Text files
+*.txt
+
+# Windows shortcuts
+*.lnk
+
+# Batch files
+*.bat
