@@ -9,31 +9,19 @@
 #include <zephyr/audio/codec.h>
 #include <zephyr/drivers/i2s.h>
 #include "modes.h"
-#include "color_utils.h"
 #include "config.h"
 #include "common.h"
+#include "led_strip.h"
 
 #include <zephyr/random/random.h>
 #include <math.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
-
-/* ==================== LED Strip Configuration ==================== */
-#define STRIP_NODE		DT_ALIAS(led_strip)
-#define MAX_BRIGHT 50 //1 - 255
-#define DEFAULT_SPEED 30 //ms between frames 30ms ~= 33fps
-
-#if DT_NODE_HAS_PROP(DT_ALIAS(led_strip), chain_length)
-#define STRIP_NUM_PIXELS	DT_PROP(DT_ALIAS(led_strip), chain_length)
-#else
-#error Unable to determine length of LED strip
-#endif
-
-static const struct device *const strip = DEVICE_DT_GET(STRIP_NODE);
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 
-
+#define MAX_BRIGHT 50  /* 1 - 255 */
+#define DEFAULT_SPEED 30  /* ms between frames, ~33fps */
 
 /* ==================== Thread Configuration ==================== */
 #define STACKSIZE 1024  /* RAM in bytes reserved for thread stack */
@@ -44,25 +32,7 @@ K_SEM_DEFINE(strip_ready_sem, 0, 1);
 /* ==================== Global State ==================== */
 struct AnimationState animationState = {0};
 
-/**
- * @brief Fade all pixels
- *
- * @param fadeVal value from 1-255 to fade by Higher fadeVal means less fade. 200-240 is a usual range
- */
-static inline void fadePixels(uint8_t fadeVal) {
-    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-        pixels[i].r = (uint8_t)((pixels[i].r * fadeVal) >> 8);
-        pixels[i].g = (uint8_t)((pixels[i].g * fadeVal) >> 8);
-        pixels[i].b = (uint8_t)((pixels[i].b * fadeVal) >> 8);
-    }
-}
 
-/**
- * @brief update led strip with values in the pixels[] array
- */
-static inline void updateStrip(struct led_rgb *pixelValues) {
-    led_strip_update_rgb(strip, pixelValues, STRIP_NUM_PIXELS);
-}
 
 
 /**
@@ -95,7 +65,7 @@ static void modeRainbowFade(struct RainbowFade *state) {
 void modeSmoothComet(struct led_rgb mainColor, struct SmoothComet *state) {
 
     // Fade all pixels to create trailing effect
-    fadePixels(state->fadeVal);
+    fadePixels(state->fadeVal, pixels);
 
     // Comet only moves when interval is met
     if (state->frameCount % state->moveInterval == 0) {
@@ -179,7 +149,7 @@ void modeSmoothColorComet(struct SmoothColorComet *state) {
     
 
     // Fade all pixels to create trailing effect
-    fadePixels(state->fadeVal);
+    fadePixels(state->fadeVal, pixels);
 
     // Comet only moves when interval is met
     if (state->frameCount % state->moveInterval == 0) {
@@ -259,7 +229,7 @@ void modeBugRandom(struct led_rgb mainColor, struct BugRandom *state) {
     
 
     // Fade all pixels to give trails/effects
-    fadePixels(state->fadeVal);
+    fadePixels(state->fadeVal, pixels);
 
     // On interval, pick a random LED to "bug"
     if (state->frameCount % state->moveInterval == 0) {
@@ -284,7 +254,7 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
                
 
     // Fade all pixels to create trailing effect
-    fadePixels(state->fadeVal);
+    fadePixels(state->fadeVal, pixels);
     
     // Apply full RGB colors to both comet heads, max of MAX_BRIGHT
     pixels[state->headA].r = (pixels[state->headA].r + mainColor.r > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headA].r + mainColor.r);
@@ -474,22 +444,6 @@ uint8_t getMode(void){
     return animationState.currMode;
 }
 
-//run at startup of main
-/**
- * @brief Initialize the LED strip device
- *
- * @return ERROR or OK
- */
-int ledStripInit(void){
-
-    if (device_is_ready(strip)) {
-		LOG_DBG("Found LED strip device %s\n", strip->name);
-        return OK;
-	} else {
-		LOG_DBG("LED strip device %s is not ready\n", strip->name);
-		return ERROR;
-	}
-}
 
 
 

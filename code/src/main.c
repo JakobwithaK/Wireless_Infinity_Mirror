@@ -20,8 +20,9 @@
 #include "bt.h"
 #include "modes.h"
 #include "batt.h"
-#include "pm.h"
 #include "common.h"
+#include "led_strip.h"
+#include "pm.h"
 
 LOG_MODULE_REGISTER(LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -88,12 +89,6 @@ int main(void)
 
 	if (battVoltageInit() != OK){
 		LOG_DBG("VDDH ADC init failed\n");
-		return 0;
-	}
-	
-
-	if (initReg3v3() != OK){
-		LOG_DBG("3V3 Regulator gpio init failed\n");
 		return 0;
 	}
 

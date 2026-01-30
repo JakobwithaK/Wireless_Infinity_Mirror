@@ -11,54 +11,16 @@
 #include <zephyr/logging/log.h>
 #include "pm.h"
 #include "common.h"
+#include "led_strip.h"
 #include "modes.h"
 #include "bt.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
-static const struct gpio_dt_spec reg3v3 = GPIO_DT_SPEC_GET(DT_ALIAS(ext_vcc), gpios); 
+
 //TODO move this and LED strip things withim modes.c into led_strip.c
 static const struct gpio_dt_spec mic_pwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
 
-/**
- * @brief Turn off external 3v3 regulator by setting EN to GND. This turns off WS2812b LEDs
- */
-void ledStripOn(void) {
-    
-    gpio_pin_configure_dt(&reg3v3, GPIO_INPUT);
-    //gpio_pin_configure_dt(&reg3v3, GPIO_DISCONNECTED);
-}
-
-/**
- * @brief Turn off external 3v3 regulator and I2S
- */
-void ledStripOff(void) {
-    // Configure as output and set to 0 (GND) 
-    gpio_pin_configure_dt(&reg3v3, GPIO_OUTPUT_LOW);
-}
-
-/**
- * @brief Initialize external 3v3 Regulator.
- * 
- * @return ERROR or OK
- */
-int initReg3v3(void) {
-    if(gpio_is_ready_dt(&reg3v3)){
-        return OK;
-    } else{
-        return ERROR;
-    }
-}
-
-
-
-/**
- * @brief Turn on external 3v3 regulator 
- * 
- */
-void reg3v3On(void) {
-    gpio_pin_configure_dt(&reg3v3, GPIO_DISCONNECTED);
-}
 
 
 /**

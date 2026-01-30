@@ -8,9 +8,9 @@ target_sources(app PRIVATE
     src/main.c
     src/bt.c
     src/modes.c
-    src/color_utils.c
     src/config.c
     src/batt.c
     src/pm.c
     src/common.c
+    src/led_strip.c
 )
