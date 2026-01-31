@@ -9,12 +9,12 @@
 #include "modes.h"
 #include "common.h"
 #include "pm.h"
-
+#include "led_strip.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 
-#define BT_COLORS 3 //TODO name
+#define BT_COLORS 4 //TODO name
 #define BT_MODE_SIZE 1
 #define BT_SETTINGS 8
 
@@ -43,7 +43,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 	if (offset + len > BT_COLORS) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
-    LOG_DBG("main color set to R: %d, G: %d, B: %d\n", data[0], data[1], data[2]);
+    LOG_DBG("main color set to HSV: %d, HSV2: %d, speed: %d, Brightness: %d\n", data[0], data[1], data[2], data[3]);
     setMainColor(data[0], data[1], data[2]);
 
 	return len;

@@ -22,45 +22,38 @@ typedef enum{
 struct RainbowFade{
     uint8_t hue;
     uint8_t frameCount;
-    uint8_t moveInterval;
 };
 
 struct SmoothComet{
     uint8_t head;
     uint8_t frameCount;
-    uint8_t moveInterval;
     uint8_t fadeVal;
 };
 
 struct RainbowComet{
     uint8_t head;
     uint8_t frameCount;
-    uint8_t moveInterval;
 };
 
 struct RainbowSparkle{
     uint8_t frameCount;
-    uint8_t moveInterval;
 };
 
 struct SmoothColorComet{
     uint8_t head;
     uint8_t frameCount;
     struct led_rgb currColor; 
-    uint8_t moveInterval;
     uint8_t fadeVal;
 };
 
 struct SpinningMarquee{
     uint8_t head;
     uint8_t frameCount;
-    uint8_t moveInterval;
 };
 
 struct BugRandom{
     uint8_t head;
     uint8_t frameCount;
-    uint8_t moveInterval;
     uint8_t fadeVal;
 };
 
@@ -68,7 +61,6 @@ struct ColorCrash{
     uint8_t headA;
     uint8_t headB;
     uint8_t frameCount;
-    uint8_t moveIntervalA;
     uint8_t moveIntervalB;
     uint8_t fadeVal;
 };
@@ -81,8 +73,9 @@ struct VolumeLed{
 
 struct AnimationState {
     volatile uint8_t currMode;     
+    volatile uint8_t moveInterval;
     //uint32_t frame;  
-    volatile struct led_rgb mainColor; 
+    struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 
 
     union {

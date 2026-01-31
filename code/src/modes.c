@@ -20,8 +20,9 @@
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 
-#define MAX_BRIGHT 50  /* 1 - 255 */
-#define DEFAULT_SPEED 30  /* ms between frames, ~33fps */
+#define MAX_BRIGHT 64  /* 1 - 255 */
+#define DEFAULT_FPS 30  /* ms between frames, ~33fps */
+#define MAX_BRIGHTNESS_ALLOWED 0 //TODO
 
 /* ==================== Thread Configuration ==================== */
 #define STACKSIZE 1024  /* RAM in bytes reserved for thread stack */
@@ -43,7 +44,7 @@ struct AnimationState animationState = {0};
 static void modeRainbowFade(struct RainbowFade *state) {
     const uint8_t step = 1;
 
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
     // Set all pixels to current hue
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
             HSVToRGB(state->hue, 255, MAX_BRIGHT, &pixels[i]);
@@ -68,7 +69,7 @@ void modeSmoothComet(struct led_rgb mainColor, struct SmoothComet *state) {
     fadePixels(state->fadeVal, pixels);
 
     // Comet only moves when interval is met
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
         pixels[state->head] = mainColor;
     }
@@ -96,7 +97,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
     }
 
     // Move comet head
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
     }
 
@@ -123,7 +124,7 @@ void modeRainbowSparkle(struct RainbowSparkle *state) {
         brightness = baseBrightness;
 
         // Apply random brightness variation
-        if (state->frameCount % state->moveInterval == 0) {
+        if (state->frameCount % animationState.moveInterval == 0) {
             randPercent = sys_rand32_get() % 100;
 
             if (randPercent > 95) {
@@ -152,7 +153,7 @@ void modeSmoothColorComet(struct SmoothColorComet *state) {
     fadePixels(state->fadeVal, pixels);
 
     // Comet only moves when interval is met
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
         
         // Generate new color when comet completes a full loop
@@ -206,7 +207,7 @@ void modeSpinningMarquee(struct led_rgb mainColor, struct SpinningMarquee *state
         }
     }
         
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         state->head = (state->head + 1) % STRIP_NUM_PIXELS;
     }
 
@@ -232,7 +233,7 @@ void modeBugRandom(struct led_rgb mainColor, struct BugRandom *state) {
     fadePixels(state->fadeVal, pixels);
 
     // On interval, pick a random LED to "bug"
-    if (state->frameCount % state->moveInterval == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         uint8_t led = sys_rand32_get() % STRIP_NUM_PIXELS;
         pixels[led] = mainColor;
     }
@@ -266,7 +267,7 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
     pixels[state->headB].b = (pixels[state->headB].b + secondaryColor.b > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headB].b + secondaryColor.b);
 
     // Update head positions
-    if (state->frameCount % state->moveIntervalA == 0) {
+    if (state->frameCount % animationState.moveInterval == 0) {
         state->headA = (state->headA + 1) % STRIP_NUM_PIXELS;
     }
     if (state->frameCount % state->moveIntervalB == 0) {
@@ -304,36 +305,36 @@ static void modeInit(uint8_t mode){
     //Initialize per mode defaults
     switch (mode){
         case MODE_RAINBOW_FADE:
-            animationState.data.rainbowFade.moveInterval = 1;
+            animationState.moveInterval = 1;
             break;
         case MODE_SMOOTH_COMET:
-            animationState.data.smoothComet.moveInterval = 5;
+            animationState.moveInterval = 5;
             animationState.data.smoothComet.fadeVal = 240;
             break;
         case MODE_RAINBOW_COMET:
-            animationState.data.rainbowComet.moveInterval = 5;
+            animationState.moveInterval = 5;
             break;
         case MODE_RAINBOW_SPARKLE:
-            animationState.data.rainbowSparkle.moveInterval = 5;
+            animationState.moveInterval = 5;
             break;
         case MODE_SMOOTH_COLOR_COMET:
-            animationState.data.smoothColorComet.moveInterval = 5;
+            animationState.moveInterval = 5;
             animationState.data.smoothColorComet.fadeVal = 240;
             break;
         case MODE_SPINNING_MARQUEE:
-            animationState.data.spinningMarquee.moveInterval = 2;
+            animationState.moveInterval = 2;
             break;
         case MODE_BUG_RANDOM:
-            animationState.data.bugRandom.moveInterval = 5;
+            animationState.moveInterval = 5;
             animationState.data.bugRandom.fadeVal = 230;
             break;
         case MODE_COLOR_CRASH:
-            animationState.data.colorCrash.moveIntervalA = 10;
+            animationState.moveInterval = 10;
             animationState.data.colorCrash.moveIntervalB = 7;
             animationState.data.colorCrash.fadeVal = 220;
             break;
         default:
-            animationState.data.rainbowFade.moveInterval = 1;
+            animationState.moveInterval = 1;
             break;
     }
 }
@@ -391,26 +392,38 @@ void modeThread(void){
                 LOG_DBG("Unknown mode: %d\n", animationState.currMode);
             break;
         }
-        k_sleep(K_MSEC(DEFAULT_SPEED));
+        k_sleep(K_MSEC(DEFAULT_FPS));
     }
 
 }
 
 
-
+/**
+ * @brief Set the animation speed/interval for the current mode
+ *
+ * @param speed (0-255), where 255 is fastest and 0 is slowest
+ */
+void setSpeed(uint8_t speed){
+    animationState.moveInterval = (1 + (255 - speed) / 5);
+}
 
 /**
- * @brief Set the main color for animations
+ * @brief Set the main color, speed, and brightness for the modes
  *
- * @param red Red component (0-255)
- * @param green Green component (0-255)
- * @param blue Blue component (0-255)
+ * @param hsv color (0-255)
+ * @param speed (0-255)
+ * @param brightness (0-255)
  */
-void setMainColor(uint8_t red, uint8_t green, uint8_t blue){ 
-    animationState.mainColor.r = red;
-    animationState.mainColor.g = green;
-    animationState.mainColor.b = blue;
+void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){ 
+    if(MAX_BRIGHTNESS_ALLOWED){
+        HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
+    }
+    else{
+        HSVToRGB(hsv, 255, (brightness >> 2), &animationState.mainColor);
+    }
+    setSpeed(speed);
 }
+
 
 /**
  * @brief Get the current main color
