@@ -404,7 +404,7 @@ void modeThread(void){
  * @param speed (0-255), where 255 is fastest and 0 is slowest
  */
 void setSpeed(uint8_t speed){
-    animationState.moveInterval = (1 + (255 - speed) / 5);
+    animationState.moveInterval = 1 + ((255 - speed) >> 3);
 }
 
 /**

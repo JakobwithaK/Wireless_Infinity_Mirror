@@ -5,23 +5,29 @@
 #include <zephyr/bluetooth/services/bas.h>
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
+#include <zephyr/logging/log.h>
+
 #include "bt.h"
 #include "modes.h"
 #include "common.h"
 #include "pm.h"
 #include "led_strip.h"
+#include "nvs_storage.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 
 #define BT_COLORS 4 //TODO name
 #define BT_MODE_SIZE 1
-#define BT_SETTINGS 8
+#define BT_SETTINGS 10
 
 #define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0xb4e1ba00, 0x7c45, 0x422c, 0x8060, 0x48b6f1640c6a)
 #define BT_UUID_MY_CUSTOM_SERVICE BT_UUID_DECLARE_128(BT_UUID_CUSTOM_SERVICE_VAL)
 
 volatile bool bleReady = false;
+
+
+
 
 /**
  * @brief GATT write callback for color characteristic
@@ -129,20 +135,22 @@ static ssize_t writeSettings(struct bt_conn *conn,
 	LOG_DBG("setting 5: %d\n", data[5]);
 	LOG_DBG("setting 6: %d\n", data[6]);
 	LOG_DBG("setting 7: %d\n", data[7]);
+	LOG_DBG("setting 8: %d\n", data[8]);
+	LOG_DBG("setting 9: %d\n", data[9]);
 
-	//TODO rm
-	if(data[0] == 1){
-		ledStripOn();
-	}
-	if(data[0] == 2){
-		ledStripOff();
-	}
-	if(data[0] == 3){
-		fullShutOff();
-	}
+	nvs_settings.autoOff0 = data[0];
+	nvs_settings.autoOn0 = data[1];
+	nvs_settings.autoOff1 = data[2];
+	nvs_settings.autoOn1 = data[3];
+	nvs_settings.audioSense = data[4];
+	nvs_settings.defaultMode = data[5];
+	nvs_settings.defaultColor = data[6];
+	nvs_settings.defaultBrightness = data[7];
+	nvs_settings.enBirghterBright = data[8];
+	nvs_settings.enWakeFromSound = data[9];
 
-	
-    //setSettings(data[0]); //TODO
+	// Write the populated struct to NVS
+	writeNVSSettings(&nvs_settings);
 
 	return len;
 }
@@ -153,13 +161,9 @@ static ssize_t writeSettings(struct bt_conn *conn,
 static ssize_t readSettings(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
-	//TODO
-	//uint8_t currentMode = getSettings();
-
-	uint8_t currentMode = 0;
-
-	return bt_gatt_attr_read(conn, attr, buf, len, offset, &currentMode,
-				 sizeof(currentMode));
+	
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, &nvs_settings,
+				 sizeof(nvs_settings));
 }
 
 /**

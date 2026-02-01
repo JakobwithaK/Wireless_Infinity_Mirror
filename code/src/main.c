@@ -16,15 +16,17 @@
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
 #include <zephyr/logging/log.h>
+#include "common.h"
+LOG_MODULE_REGISTER(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
-#include "bt.h"
 #include "modes.h"
 #include "batt.h"
-#include "common.h"
+#include "bt.h"
 #include "led_strip.h"
 #include "pm.h"
+#include "nvs_storage.h"
 
-LOG_MODULE_REGISTER(LOG_MODULE_NAME, MY_LOG_LEVEL);
+
 
 /* 1000 msec = 1 sec */
 #define SLEEP_TIME_MS   1000
@@ -94,6 +96,10 @@ int main(void)
 
 	if (initMic() != OK){
 		LOG_DBG("3V3 Regulator gpio init failed\n");
+		return 0;
+	}
+	if(nvsStorageInit() != OK){
+		LOG_DBG("nvs Init failed\n");
 		return 0;
 	}
 	//bind work item to handler function
