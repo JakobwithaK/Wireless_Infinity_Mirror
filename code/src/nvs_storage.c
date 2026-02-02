@@ -13,7 +13,7 @@
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
-struct user_settings nvs_settings;
+struct user_settings nvsSettings;
 
 /* NVS mount point */
 static struct nvs_fs fs;
@@ -51,7 +51,7 @@ static void readNVSSettings(struct user_settings *data) {
         data->defaultMode = 0;            // MODE_RAINBOW_FADE
         data->defaultColor = 0;           // Red 
         data->defaultBrightness = 200;     
-        data->enBirghterBright = 0;       // Enable brightness boost
+        data->enBrighterBright = 0;       // Enable brightness boost
         data->enWakeFromSound = 0;        // Enable wake from sound
     } else if (rc > 0) {
         LOG_DBG("Settings loaded successfully!\n");
@@ -82,6 +82,6 @@ int nvsStorageInit(void)
         LOG_ERR("NVS mount failed: %d\n", ret);
         return ERROR;
     }
-    readNVSSettings(&nvs_settings);
+    readNVSSettings(&nvsSettings);
     return OK;
 }

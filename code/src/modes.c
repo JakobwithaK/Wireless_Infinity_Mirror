@@ -8,25 +8,27 @@
 #include <zephyr/device.h>
 #include <zephyr/audio/codec.h>
 #include <zephyr/drivers/i2s.h>
+#include <zephyr/random/random.h>
+#include <math.h>
+#include <zephyr/logging/log.h>
+
 #include "modes.h"
 #include "config.h"
 #include "common.h"
 #include "led_strip.h"
+#include "nvs_storage.h"
 
-#include <zephyr/random/random.h>
-#include <math.h>
-#include <zephyr/logging/log.h>
+
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 
 #define MAX_BRIGHT 64  /* 1 - 255 */
 #define DEFAULT_FPS 30  /* ms between frames, ~33fps */
-#define MAX_BRIGHTNESS_ALLOWED 0 //TODO
 
 /* ==================== Thread Configuration ==================== */
 #define STACKSIZE 1024  /* RAM in bytes reserved for thread stack */
-#define PRIORITY 7
+#define MODE_EXEC_PRIORITY 7
 K_SEM_DEFINE(strip_ready_sem, 0, 1);
 
 
@@ -348,14 +350,15 @@ void modeThread(void){
     k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
     LOG_DBG("Mode Exec going now\n");
     
-    
-    //TODO get from EEPROM
-    animationState.currMode = DEFAULT_MODE;  
-    
-    //set default color TODO get from virt EEPROM
-    animationState.mainColor.r = MAX_BRIGHT; 
-    animationState.secondaryColor.b = MAX_BRIGHT; 
+    //set default settings from non volatile storage
+    animationState.currMode = nvsSettings.defaultMode;  
+    if(nvsSettings.enBrighterBright){
+        HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness, &animationState.mainColor);
+    }else{
+        HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness >> 2, &animationState.mainColor);
+    }
 
+    
 
     //Initialize the default mode
     modeInit(animationState.currMode);
@@ -415,7 +418,7 @@ void setSpeed(uint8_t speed){
  * @param brightness (0-255)
  */
 void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){ 
-    if(MAX_BRIGHTNESS_ALLOWED){
+    if(nvsSettings.enBrighterBright){
         HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
     }
     else{
@@ -466,4 +469,4 @@ uint8_t getMode(void){
 // 0 = options
 // 0 = delay after boot before starting thread
 K_THREAD_DEFINE(modeThreadID, STACKSIZE, modeThread, NULL, NULL, NULL,
-			    PRIORITY, 0, 0);
+			    MODE_EXEC_PRIORITY, 0, 0);

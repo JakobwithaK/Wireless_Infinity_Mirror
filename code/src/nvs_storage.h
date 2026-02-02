@@ -4,7 +4,7 @@
 #include <zephyr/kernel.h>
 #include <stdint.h>
 
-extern struct user_settings nvs_settings;
+extern struct user_settings nvsSettings;
 
 struct user_settings {
     uint8_t autoOff0;  //minutes
@@ -15,7 +15,7 @@ struct user_settings {
     uint8_t defaultMode;
     uint8_t defaultColor;
     uint8_t defaultBrightness;
-    uint8_t enBirghterBright;
+    uint8_t enBrighterBright;
     uint8_t enWakeFromSound;
 };
 #define SETTINGS_STRUCT_ID 1

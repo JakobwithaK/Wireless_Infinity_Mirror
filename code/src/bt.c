@@ -106,6 +106,59 @@ static ssize_t readMode(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 				 sizeof(currentMode));
 }
 
+
+/**
+ * @brief GATT write callback for mode characteristic
+ */
+static ssize_t writePower(struct bt_conn *conn,
+				     const struct bt_gatt_attr *attr,
+				     const void *buf, uint16_t len, uint16_t offset,
+				     uint8_t flags)
+{
+	const uint8_t *data = buf;
+
+	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
+		/* Write Request received. Reject it since this Characteristic
+		 * only accepts Write Without Response.
+		 */
+		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
+	}
+
+	if (offset + len > 1) {
+		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	}
+
+    LOG_DBG("set power mode to : %d\n", data[0]);
+	switch(data[0]){
+		case 1:
+			ledStripOff();
+			break;
+		case 2:
+			ledStripOn();
+			break;
+		case 3:
+			fullShutOff();
+			break;
+		default:
+			LOG_DBG("error unspecified power mode: %d\n", data[0]);
+			break;
+	}
+
+	return len;
+}
+
+/**
+ * @brief GATT read callback for mode characteristic
+ */
+static ssize_t readPower(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+			   void *buf, uint16_t len, uint16_t offset)
+{
+	uint8_t power = 0; //TODO remove readPower not needed
+
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, &power,
+				 sizeof(power));
+}
+
 /**
  * @brief GATT write callback for mode characteristic
  */
@@ -138,19 +191,19 @@ static ssize_t writeSettings(struct bt_conn *conn,
 	LOG_DBG("setting 8: %d\n", data[8]);
 	LOG_DBG("setting 9: %d\n", data[9]);
 
-	nvs_settings.autoOff0 = data[0];
-	nvs_settings.autoOn0 = data[1];
-	nvs_settings.autoOff1 = data[2];
-	nvs_settings.autoOn1 = data[3];
-	nvs_settings.audioSense = data[4];
-	nvs_settings.defaultMode = data[5];
-	nvs_settings.defaultColor = data[6];
-	nvs_settings.defaultBrightness = data[7];
-	nvs_settings.enBirghterBright = data[8];
-	nvs_settings.enWakeFromSound = data[9];
+	nvsSettings.autoOff0 = data[0];
+	nvsSettings.autoOn0 = data[1];
+	nvsSettings.autoOff1 = data[2];
+	nvsSettings.autoOn1 = data[3];
+	nvsSettings.audioSense = data[4];
+	nvsSettings.defaultMode = data[5];
+	nvsSettings.defaultColor = data[6];
+	nvsSettings.defaultBrightness = data[7];
+	nvsSettings.enBrighterBright = data[8];
+	nvsSettings.enWakeFromSound = data[9];
 
 	// Write the populated struct to NVS
-	writeNVSSettings(&nvs_settings);
+	writeNVSSettings(&nvsSettings);
 
 	return len;
 }
@@ -162,8 +215,8 @@ static ssize_t readSettings(struct bt_conn *conn, const struct bt_gatt_attr *att
 			   void *buf, uint16_t len, uint16_t offset)
 {
 	
-	return bt_gatt_attr_read(conn, attr, buf, len, offset, &nvs_settings,
-				 sizeof(nvs_settings));
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, &nvsSettings,
+				 sizeof(nvsSettings));
 }
 
 /**
@@ -206,7 +259,7 @@ static const struct bt_uuid_128 custom_string_uuid = BT_UUID_INIT_128(
 	BT_UUID_128_ENCODE(0xb4e1ba04,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
 
 static const struct bt_uuid_128 power_mode_uuid = BT_UUID_INIT_128(
-	BT_UUID_128_ENCODE(0xb4e1ba04,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
+	BT_UUID_128_ENCODE(0xb4e1ba05,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
 
 /* Primary Service Declaration */
 BT_GATT_SERVICE_DEFINE(custom_srv,
@@ -223,12 +276,14 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
 			       readSettings, writeSettings, NULL), 
-
-// Use your custom characteristic UUID here
     BT_GATT_CHARACTERISTIC(&custom_string_uuid.uuid,
                            BT_GATT_CHRC_READ,
                            BT_GATT_PERM_READ,
-                           readString, NULL, "LED Array"),
+                           readString, NULL, "IMirror"),
+	BT_GATT_CHARACTERISTIC(&power_mode_uuid.uuid,
+			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
+			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
+			       readPower, writePower, NULL), 
 );
 
 /**

@@ -12,7 +12,7 @@
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/bluetooth/gatt.h>
-#include <zephyr/bluetooth/services/bas.h>
+
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
 #include <zephyr/logging/log.h>
@@ -64,8 +64,13 @@ int init_gpio(void){
 int main(void)
 {
 	LOG_DBG("starting...\n");
-	if (init_gpio() != 0){ //TODO rm
+	if (init_gpio() != 0){ //TODO add red LED. blink for bluetooth or something?
 		LOG_DBG("gpio init fail\n");
+		return 0;
+	}
+
+	if(nvsStorageInit() != OK){ //needs to be early
+		LOG_DBG("nvs Init failed\n");
 		return 0;
 	}
 	
@@ -74,7 +79,7 @@ int main(void)
 		return 0;
 	}
 
-	if (ledStripInit() != OK){ //TODO can move this into the thread and get rid of sempahore
+	if (ledStripInit() != OK){ 
 		LOG_DBG("LED strip init fail\n");
 		return 0;
 	}
@@ -98,11 +103,8 @@ int main(void)
 		LOG_DBG("3V3 Regulator gpio init failed\n");
 		return 0;
 	}
-	if(nvsStorageInit() != OK){
-		LOG_DBG("nvs Init failed\n");
-		return 0;
-	}
-	//bind work item to handler function
+
+	//when adv_work is added to work queue, restart_adv_handler is called when time is available. 
 	k_work_init(&adv_work, restart_adv_handler);
 	LOG_DBG("started advertising Bluetooth\n");
 
@@ -110,18 +112,10 @@ int main(void)
     k_sem_give(&strip_ready_sem);
 	LOG_DBG("started Mode thread\n");
 
-	int batteryLevel = 80;
+	
 
 	while (1) {
-		if(batteryLevel < 25){
-			batteryLevel = 100;
-		}else{
-			batteryLevel--;
-		}
-		bt_bas_set_battery_level(batteryLevel); 
 		k_sleep(K_MSEC(1000)); // I can just make everything threads and return if I want
-		//getBattVoltage();
-
 	}
 	return 0;
 }

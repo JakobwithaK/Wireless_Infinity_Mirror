@@ -9,16 +9,19 @@
 #include <zephyr/pm/pm.h>
 #include <zephyr/sys/poweroff.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/bluetooth/services/bas.h>
 #include "pm.h"
 #include "common.h"
+#include "config.h"
 #include "led_strip.h"
 #include "modes.h"
 #include "bt.h"
+#include "batt.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 
-//TODO move this and LED strip things withim modes.c into led_strip.c
+//TODO move this and LED mic.c
 static const struct gpio_dt_spec mic_pwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
 
 
@@ -96,3 +99,35 @@ void enableListeningMode(void){
 
     //TODO set mic to listening mode. start a thread that wakes up the device when certain sound is heard
 }
+
+
+/**
+ * @brief Thread to do power management
+ */
+void pmThread(void){
+    //TODO timer in here that times out when auto off time is hit
+
+    LOG_DBG("Started power thread");
+    while(1){
+        k_sleep(K_MSEC(10000));
+        //check VDDH/batt voltage. If < 3.3V, go into full shutoff mode.
+        int32_t battVoltage = getBattVoltage();
+        uint8_t batteryLevel = (battVoltage - 3300) / 9;
+        if(batteryLevel > 100){ 
+            batteryLevel = 100;
+        }
+
+        bt_bas_set_battery_level(batteryLevel); 
+            
+        //TODO error checking for getBattVoltage
+        if(battVoltage < 3300 && battVoltage >= 0){
+            LOG_DBG("batt voltage too low, shutdown %d.", battVoltage);
+            fullShutOff();
+        }
+    }
+}
+
+// start modeThread thread
+
+K_THREAD_DEFINE(pmThreadID, 1024, pmThread, NULL, NULL, NULL,
+			    PM_THREAD_PRIORITY, 0, 0);

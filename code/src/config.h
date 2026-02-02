@@ -2,6 +2,10 @@
 #define SRC_CONFIG_H_
 
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/led_strip.h>
+
+#define    MODE_THREAD_PRIORITY 7
+#define    PM_THREAD_PRIORITY 8
 
 typedef enum{
     MODE_RAINBOW_FADE,
@@ -17,6 +21,7 @@ typedef enum{
 
     NUM_MODES
 }   modesList;
+
 #define DEFAULT_MODE MODE_RAINBOW_FADE
 
 struct RainbowFade{
