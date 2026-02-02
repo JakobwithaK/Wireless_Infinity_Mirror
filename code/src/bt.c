@@ -50,7 +50,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
     LOG_DBG("main color set to HSV: %d, HSV2: %d, speed: %d, Brightness: %d\n", data[0], data[1], data[2], data[3]);
-    setMainColor(data[0], data[1], data[2]);
+    setMainColor(data[0], data[2], data[3]);
 
 	return len;
 }
