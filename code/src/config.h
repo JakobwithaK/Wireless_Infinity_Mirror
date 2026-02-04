@@ -79,6 +79,7 @@ struct VolumeLed{
 struct AnimationState {
     volatile uint8_t currMode;     
     volatile uint8_t moveInterval;
+    volatile uint8_t brightness;
     //uint32_t frame;  
     struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 

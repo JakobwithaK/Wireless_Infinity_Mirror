@@ -20,6 +20,8 @@
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
+struct k_work shutoff_work;
+
 
 //TODO move this and LED mic.c
 static const struct gpio_dt_spec mic_pwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
@@ -57,41 +59,56 @@ int initMic(void) {
     }
 }
 
+
 /**
  * @brief put everything in the lowest power mode possible
  * 
  */
-void fullShutOff(void){
+static void fullShutOff(void){
+    
+    LOG_DBG("FULL SHUTDOWN");
     //turn off bluetooth
     btShutdown();
 
     //turn off mic
     micOff();
 
-    //stop mode thread
     //k_thread_suspend(modeThreadID);
     k_thread_abort(modeThreadID);
+    k_thread_abort(pmThreadID);
+
 
     //turn off led strip
-    k_sleep(K_MSEC(10)); //delay to allow last i2s send to stop
+    k_sleep(K_MSEC(100)); //delay to allow last i2s send to stop
     ledStripOff();
 
     // Deep Sleep mode, Ram is lost, CPU does nothing. 
     sys_poweroff(); 
 }
 
+/**
+ * @brief Callback to set full shutoff flag
+ * 
+ */
+void setfullShutOff(struct k_work *work)
+{
+    fullShutOff();
+    
+}
 
 /**
  * @brief leave only mic on
  * 
  */
 void enableListeningMode(void){
+    
     //turn off bluetooth
     btShutdown();
 
     //stop mode thread
     //k_thread_suspend(modeThreadID);
     k_thread_abort(modeThreadID);
+
 
     //turn off led strip
     k_sleep(K_MSEC(10)); //delay to allow last send to stop

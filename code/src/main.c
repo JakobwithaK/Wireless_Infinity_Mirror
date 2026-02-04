@@ -100,12 +100,13 @@ int main(void)
 	}
 
 	if (initMic() != OK){
-		LOG_DBG("3V3 Regulator gpio init failed\n");
+		LOG_DBG("Mic gpio init failed\n");
 		return 0;
 	}
 
 	//when adv_work is added to work queue, restart_adv_handler is called when time is available. 
 	k_work_init(&adv_work, restart_adv_handler);
+	k_work_init(&shutoff_work, setfullShutOff);
 	LOG_DBG("started advertising Bluetooth\n");
 
 	// 3. Start the exec thread now that we are ready

@@ -25,9 +25,7 @@ LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 #define BT_UUID_MY_CUSTOM_SERVICE BT_UUID_DECLARE_128(BT_UUID_CUSTOM_SERVICE_VAL)
 
 volatile bool bleReady = false;
-
-
-
+bool shouldBleBeOn = true;
 
 /**
  * @brief GATT write callback for color characteristic
@@ -137,7 +135,7 @@ static ssize_t writePower(struct bt_conn *conn,
 			ledStripOn();
 			break;
 		case 3:
-			fullShutOff();
+			k_work_submit(&shutoff_work); //need to call a flag because cant exit bluetooth until this ends
 			break;
 		default:
 			LOG_DBG("error unspecified power mode: %d\n", data[0]);
@@ -290,7 +288,8 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
  * @brief Callback when BLE connection is established
  */
 static void connected(struct bt_conn *conn, uint8_t err)
-{
+{	
+	shouldBleBeOn = true;
 	if (err) {
 		LOG_DBG("Connection failed, err 0x%02x %s\n", err, bt_hci_err_to_str(err));
 	} else {
@@ -319,10 +318,13 @@ void restart_adv_handler(struct k_work *work)
  * @brief Callback when BLE connection is lost
  */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
-{
+{	
 	LOG_DBG("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
 	// schedue item to start advertising again
-	k_work_submit(&adv_work);
+	if(shouldBleBeOn){
+		k_work_submit(&adv_work);
+	}
+	
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
@@ -406,9 +408,9 @@ int btStopAdvertising(void){
  * @return ERROR or OK
  */
 int btShutdown(void){
-
+	shouldBleBeOn = false;
+	k_work_cancel(&adv_work);
 	btStopAdvertising();
-
 	int ret = bt_disable();
     if (ret) {
         LOG_DBG("bt shutdown failed (ret %d)\n", ret);

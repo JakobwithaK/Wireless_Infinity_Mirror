@@ -23,7 +23,6 @@
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 
-#define MAX_BRIGHT 64  /* 1 - 255 */
 #define DEFAULT_FPS 30  /* ms between frames, ~33fps */
 
 /* ==================== Thread Configuration ==================== */
@@ -49,7 +48,7 @@ static void modeRainbowFade(struct RainbowFade *state) {
     if (state->frameCount % animationState.moveInterval == 0) {
     // Set all pixels to current hue
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-            HSVToRGB(state->hue, 255, MAX_BRIGHT, &pixels[i]);
+            HSVToRGB(state->hue, 255, animationState.brightness, &pixels[i]);
         }
 
         updateStrip(pixels);
@@ -94,7 +93,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
     for(int i = 0; i < STRIP_NUM_PIXELS; i++){
         index = (state->head - i + STRIP_NUM_PIXELS) % STRIP_NUM_PIXELS;
         hue = perfectRainbowHue(i);
-        brightness = MAX_BRIGHT >> ((i * 3) >> 2);
+        brightness = animationState.brightness >> ((i * 3) >> 2);
         HSVToRGB(hue, 255, brightness, &pixels[index]);
     }
 
@@ -114,8 +113,8 @@ static void modeRainbowComet(struct RainbowComet *state) {
  */
 void modeRainbowSparkle(struct RainbowSparkle *state) {
     
-    const uint8_t baseBrightness = MAX_BRIGHT - 20;
-    const uint8_t midBrightness = MAX_BRIGHT - 10;
+    const uint8_t baseBrightness = animationState.brightness - 20;
+    const uint8_t midBrightness = animationState.brightness - 10;
     
     uint8_t hue;
     uint8_t brightness;
@@ -130,7 +129,7 @@ void modeRainbowSparkle(struct RainbowSparkle *state) {
             randPercent = sys_rand32_get() % 100;
 
             if (randPercent > 95) {
-                brightness = MAX_BRIGHT;  // Bright sparkle
+                brightness = animationState.brightness;  // Bright sparkle
             } else if (randPercent > 80) {
                 brightness = midBrightness;  // Mid-level twinkle
             }
@@ -161,7 +160,7 @@ void modeSmoothColorComet(struct SmoothColorComet *state) {
         // Generate new color when comet completes a full loop
         if (state->head == 0) {
             uint8_t hue = sys_rand32_get() % 256;
-            HSVToRGB(hue, 255, MAX_BRIGHT, &state->currColor);
+            HSVToRGB(hue, 255, animationState.brightness, &state->currColor);
         }
         // Re-apply full brightness to the new state->head position
         pixels[state->head] = state->currColor;
@@ -259,14 +258,14 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
     // Fade all pixels to create trailing effect
     fadePixels(state->fadeVal, pixels);
     
-    // Apply full RGB colors to both comet heads, max of MAX_BRIGHT
-    pixels[state->headA].r = (pixels[state->headA].r + mainColor.r > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headA].r + mainColor.r);
-    pixels[state->headA].g = (pixels[state->headA].g + mainColor.g > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headA].g + mainColor.g);
-    pixels[state->headA].b = (pixels[state->headA].b + mainColor.b > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headA].b + mainColor.b);
+    // Apply full RGB colors to both comet heads, capped at configured brightness
+    pixels[state->headA].r = (pixels[state->headA].r + mainColor.r > animationState.brightness) ? animationState.brightness : (pixels[state->headA].r + mainColor.r);
+    pixels[state->headA].g = (pixels[state->headA].g + mainColor.g > animationState.brightness) ? animationState.brightness : (pixels[state->headA].g + mainColor.g);
+    pixels[state->headA].b = (pixels[state->headA].b + mainColor.b > animationState.brightness) ? animationState.brightness : (pixels[state->headA].b + mainColor.b);
 
-    pixels[state->headB].r = (pixels[state->headB].r + secondaryColor.r > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headB].r + secondaryColor.r);
-    pixels[state->headB].g = (pixels[state->headB].g + secondaryColor.g > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headB].g + secondaryColor.g);
-    pixels[state->headB].b = (pixels[state->headB].b + secondaryColor.b > MAX_BRIGHT) ? MAX_BRIGHT : (pixels[state->headB].b + secondaryColor.b);
+    pixels[state->headB].r = (pixels[state->headB].r + secondaryColor.r > animationState.brightness) ? animationState.brightness : (pixels[state->headB].r + secondaryColor.r);
+    pixels[state->headB].g = (pixels[state->headB].g + secondaryColor.g > animationState.brightness) ? animationState.brightness : (pixels[state->headB].g + secondaryColor.g);
+    pixels[state->headB].b = (pixels[state->headB].b + secondaryColor.b > animationState.brightness) ? animationState.brightness : (pixels[state->headB].b + secondaryColor.b);
 
     // Update head positions
     if (state->frameCount % animationState.moveInterval == 0) {
@@ -354,8 +353,10 @@ void modeThread(void){
     animationState.currMode = nvsSettings.defaultMode;  
     if(nvsSettings.enBrighterBright){
         HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness, &animationState.mainColor);
+        animationState.brightness = nvsSettings.defaultBrightness;
     }else{
         HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness >> 2, &animationState.mainColor);
+        animationState.brightness = (nvsSettings.defaultBrightness >> 2);
     }
 
     
@@ -420,9 +421,11 @@ void setSpeed(uint8_t speed){
 void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){ 
     if(nvsSettings.enBrighterBright){
         HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
+        animationState.brightness = brightness;
     }
     else{
         HSVToRGB(hsv, 255, (brightness >> 2), &animationState.mainColor);
+        animationState.brightness = (brightness >> 2);
     }
     setSpeed(speed);
 }
