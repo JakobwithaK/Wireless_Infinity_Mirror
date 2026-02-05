@@ -9,7 +9,7 @@
 
 typedef enum{
     MODE_RAINBOW_FADE,
-    //MODE_DEFAULT = MODE_RAINBOW_FADE,
+    MODE_DEFAULT = MODE_RAINBOW_FADE,
     MODE_SMOOTH_COMET,
     MODE_RAINBOW_COMET,
     MODE_RAINBOW_SPARKLE,
@@ -18,6 +18,10 @@ typedef enum{
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
     MODE_VOLUME_LED,
+
+
+    MODE_BLUETOOTH_CONNECTED,
+    MODE_BLUETOOTH_DISCONNECTED,
 
     NUM_MODES
 }   modesList;
@@ -70,6 +74,18 @@ struct ColorCrash{
     uint8_t fadeVal;
 };
 
+struct BluetoothConnected{
+    uint8_t head;
+    uint8_t frameCount;
+    uint8_t phase; 
+};
+
+struct BluetoothDisconnected{
+    uint8_t head;
+    uint8_t frameCount;
+    uint8_t phase; 
+};
+
 struct VolumeLed{
     uint8_t frameCount;
     uint32_t rms_accumulator;
@@ -83,6 +99,7 @@ struct AnimationState {
     //uint32_t frame;  
     struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 
+    uint8_t previousMode; 
 
     union {
         struct RainbowFade rainbowFade;
@@ -93,6 +110,8 @@ struct AnimationState {
         struct SpinningMarquee spinningMarquee;
         struct BugRandom bugRandom;
         struct ColorCrash colorCrash;
+        struct BluetoothConnected bluetoothConnected;
+        struct BluetoothDisconnected bluetoothDisconnected;
         struct VolumeLed volumeLed;
     } data;
 };

@@ -34,7 +34,70 @@ K_SEM_DEFINE(strip_ready_sem, 0, 1);
 /* ==================== Global State ==================== */
 struct AnimationState animationState = {0};
 
+/**
+ * @brief Initialize the animation state for a specific mode, run at start of each mode
+ *
+ * @param mode The mode to initialize
+ */
+static void modeInit(uint8_t mode){
 
+    if (mode >= NUM_MODES) {
+        LOG_DBG("Invalid mode: %d, using default\n", mode);
+        mode = DEFAULT_MODE;
+    }
+
+    //reset pixel array
+    memset(pixels, 0x00, sizeof(pixels));
+
+    // set the current mode to the given mode
+    animationState.currMode = mode;
+
+    //set data union to 0 in animationState using memset
+    memset(&animationState.data, 0, sizeof(animationState.data));
+
+    //Initialize per mode defaults
+    switch (mode){
+        case MODE_RAINBOW_FADE:
+            animationState.moveInterval = 1;
+            break;
+        case MODE_SMOOTH_COMET:
+            animationState.moveInterval = 5;
+            animationState.data.smoothComet.fadeVal = 240;
+            break;
+        case MODE_RAINBOW_COMET:
+            animationState.moveInterval = 5;
+            break;
+        case MODE_RAINBOW_SPARKLE:
+            animationState.moveInterval = 5;
+            break;
+        case MODE_SMOOTH_COLOR_COMET:
+            animationState.moveInterval = 5;
+            animationState.data.smoothColorComet.fadeVal = 240;
+            break;
+        case MODE_SPINNING_MARQUEE:
+            animationState.moveInterval = 2;
+            break;
+        case MODE_BUG_RANDOM:
+            animationState.moveInterval = 5;
+            animationState.data.bugRandom.fadeVal = 230;
+            break;
+        case MODE_COLOR_CRASH:
+            animationState.moveInterval = 10;
+            animationState.data.colorCrash.moveIntervalB = 7;
+            animationState.data.colorCrash.fadeVal = 220;
+            animationState.secondaryColor.b = 50; //TODO set this/have a default
+            break;
+        case MODE_BLUETOOTH_CONNECTED:
+            animationState.moveInterval = 5;
+            break;
+        case MODE_BLUETOOTH_DISCONNECTED:
+            animationState.moveInterval = 5;
+            break;
+        default:
+            animationState.moveInterval = 1;
+            break;
+    }
+}
 
 
 /**
@@ -280,62 +343,144 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
 }
 
 
-
-//run at start of each mode
 /**
- * @brief Initialize the animation state for a specific mode
- *
- * @param mode The mode to initialize
+ * @brief Bluetooth Connected animation
+ * 
+ * @param state pointer to struct containing static variables
  */
-static void modeInit(uint8_t mode){
+void modeBluetoothConnected(struct BluetoothConnected *state) {
+    struct led_rgb connectColor;
+    
+    connectColor.r = 0;
+    connectColor.g = 0;
+    connectColor.b = 64;
 
-    if (mode >= NUM_MODES) {
-        LOG_DBG("Invalid mode: %d, using default\n", mode);
-        mode = DEFAULT_MODE;
+    // timing
+    if (state->frameCount % animationState.moveInterval != 0) {
+        state->frameCount++;
+        return;
     }
+    state->frameCount++;
 
-    //reset pixel array
-    memset(pixels, 0x00, sizeof(pixels));
+    switch (state->phase) {
+        case 0: // Turn on LEDs one at a time
+            if (state->head < STRIP_NUM_PIXELS) {
+                pixels[state->head] = connectColor;
+                updateStrip(pixels);
+                state->head++;
+            } else {
+                state->head = 0;
+                state->phase = 1;
+                state->frameCount = 1;
+                animationState.moveInterval = 10;
+            }
+            break;
 
-    // set the current mode to the given mode
-    animationState.currMode = mode;
+        case 1: // blink all off 
+            memset(pixels, 0x00, sizeof(pixels));
+            updateStrip(pixels);
+            state->phase = 2;
+            state->frameCount = 1;
+            break;
 
-    //set data union to 0 in animationState using memset
-    memset(&animationState.data, 0, sizeof(animationState.data));
+        case 2: // blink all on 
+            for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+                pixels[i] = connectColor;
+            }
+            updateStrip(pixels);
+            state->phase = 3;
+            state->frameCount = 1;
+            break;
 
-    //Initialize per mode defaults
-    switch (mode){
-        case MODE_RAINBOW_FADE:
-            animationState.moveInterval = 1;
+        case 3: 
+            modeInit(animationState.previousMode);
             break;
-        case MODE_SMOOTH_COMET:
-            animationState.moveInterval = 5;
-            animationState.data.smoothComet.fadeVal = 240;
+
+        default: 
+            state->phase = 0;
+            state->frameCount = 1;
             break;
-        case MODE_RAINBOW_COMET:
-            animationState.moveInterval = 5;
+    }
+}
+
+/**
+ * @brief Bluetooth Disconnected animation
+ * 
+ * @param state pointer to struct containing static variables
+ */
+void modeBluetoothDisconnected(struct BluetoothDisconnected *state) {
+    struct led_rgb disconnectColor = { .r = 64, .g = 0, .b = 0 }; // Dim Red
+
+    // Timing gate: skip frames based on moveInterval
+    if (state->frameCount % animationState.moveInterval != 0) {
+        state->frameCount++;
+        return;
+    }
+    state->frameCount++;
+
+    switch (state->phase) {
+        case 0: // Turn all on
+            for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+                pixels[i] = disconnectColor;
+            }
+            updateStrip(pixels);
+            state->phase = 1;
+            state->frameCount = 1;
             break;
-        case MODE_RAINBOW_SPARKLE:
-            animationState.moveInterval = 5;
+
+        case 1: // Blink all off
+            memset(pixels, 0x00, sizeof(pixels));
+            updateStrip(pixels);
+            state->phase = 2; 
+            state->frameCount = 1;
             break;
-        case MODE_SMOOTH_COLOR_COMET:
-            animationState.moveInterval = 5;
-            animationState.data.smoothColorComet.fadeVal = 240;
+
+        case 2: // Turn all on
+            for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+                pixels[i] = disconnectColor;
+            }
+            updateStrip(pixels);
+            state->phase = 3;
+            state->frameCount = 1;
             break;
-        case MODE_SPINNING_MARQUEE:
-            animationState.moveInterval = 2;
+
+        case 3: // Blink all off
+            memset(pixels, 0x00, sizeof(pixels));
+            updateStrip(pixels);
+            state->phase = 4; 
+            state->frameCount = 1;
             break;
-        case MODE_BUG_RANDOM:
-            animationState.moveInterval = 5;
-            animationState.data.bugRandom.fadeVal = 230;
+        case 4: // Turn all on
+            for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+                pixels[i] = disconnectColor;
+            }
+            updateStrip(pixels);
+            state->phase = 5;
+            state->frameCount = 1;
             break;
-        case MODE_COLOR_CRASH:
-            animationState.moveInterval = 10;
-            animationState.data.colorCrash.moveIntervalB = 7;
-            animationState.data.colorCrash.fadeVal = 220;
+
+        case 5: // Turn off one at a time 
+            if (state->head < STRIP_NUM_PIXELS) {
+                pixels[state->head].r = 0;
+                pixels[state->head].g = 0;
+                pixels[state->head].b = 0;
+                updateStrip(pixels);
+                state->head++;
+            } else {
+                // Animation finished
+                state->phase = 6;
+            }
+            state->frameCount = 1;
             break;
+
+        case 6:
+            
+            modeInit(animationState.previousMode);
+            break;
+
         default:
-            animationState.moveInterval = 1;
+            state->phase = 0;
+            state->head = 0;
             break;
     }
 }
@@ -358,6 +503,9 @@ void modeThread(void){
         HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness >> 2, &animationState.mainColor);
         animationState.brightness = (nvsSettings.defaultBrightness >> 2);
     }
+
+    //init previous mode
+    animationState.previousMode = DEFAULT_MODE;
 
     
 
@@ -389,7 +537,14 @@ void modeThread(void){
                 modeBugRandom(animationState.mainColor, &animationState.data.bugRandom);
                 break;
             case MODE_COLOR_CRASH:
+                
                 modeColorCrash(animationState.mainColor, animationState.secondaryColor, &animationState.data.colorCrash);
+                break;
+            case MODE_BLUETOOTH_CONNECTED:
+                modeBluetoothConnected(&animationState.data.bluetoothConnected);
+                break;
+            case MODE_BLUETOOTH_DISCONNECTED:
+                modeBluetoothDisconnected(&animationState.data.bluetoothDisconnected);
                 break;
             default:
                 modeRainbowFade(&animationState.data.rainbowFade);
@@ -449,7 +604,13 @@ uint8_t* getMainColor(void) {
 void setMode(int mode){ 
     if (mode >= NUM_MODES){
         LOG_DBG("Invalid mode: %d\n", mode);
-        return;
+        mode = DEFAULT_MODE;
+    }
+    animationState.previousMode = getMode();
+    //stop from getting stuck in the connected mode if sudden disconnect happens after connection.
+    //TODO better fix that actually saves the mode?
+    if(animationState.previousMode == MODE_BLUETOOTH_CONNECTED || animationState.previousMode == MODE_BLUETOOTH_DISCONNECTED){
+        mode = DEFAULT_MODE;
     }
     modeInit(mode);
 }

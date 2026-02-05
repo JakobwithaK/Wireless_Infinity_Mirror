@@ -10,9 +10,14 @@
 #include "bt.h"
 #include "modes.h"
 #include "common.h"
+#include "config.h"
 #include "pm.h"
 #include "led_strip.h"
 #include "nvs_storage.h"
+
+#include <zephyr/drivers/pwm.h> //TODO move pwm?
+#include <zephyr/device.h>
+static const struct pwm_dt_spec red_pwm = PWM_DT_SPEC_GET(DT_ALIAS(pwm_led0));
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -26,6 +31,25 @@ LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 volatile bool bleReady = false;
 bool shouldBleBeOn = true;
+
+
+
+//TODO brief
+int initRedPwm(void) {
+    if (!device_is_ready(red_pwm.dev)) {
+        printk("Error: PWM device %s is not ready\n", red_pwm.dev->name);
+        return ERROR;
+    }
+	return OK;
+}
+
+void redPwmOn(void) {
+
+}
+
+void redPwmOff(void) {
+   
+}
 
 /**
  * @brief GATT write callback for color characteristic
@@ -294,7 +318,9 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		LOG_DBG("Connection failed, err 0x%02x %s\n", err, bt_hci_err_to_str(err));
 	} else {
 		LOG_DBG("Connected\n");
+		setMode(MODE_BLUETOOTH_CONNECTED);
 	}
+	redPwmOff();
 }
 
 
@@ -323,8 +349,8 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	// schedue item to start advertising again
 	if(shouldBleBeOn){
 		k_work_submit(&adv_work);
+		setMode(MODE_BLUETOOTH_DISCONNECTED);
 	}
-	
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
@@ -385,6 +411,7 @@ int btStartAdvertising(void){
 		LOG_DBG("advertising failed to start (ret %d)\n", ret);
 		return ERROR;
 	}
+	redPwmOn();
     return OK;
 }
 
@@ -399,6 +426,7 @@ int btStopAdvertising(void){
         LOG_DBG("advertising failed to stop (ret %d)\n", ret);
 		return ERROR;
     }
+	redPwmOff();
 	return OK;
 }
 

@@ -73,7 +73,11 @@ int main(void)
 		LOG_DBG("nvs Init failed\n");
 		return 0;
 	}
-	
+	if (initRedPwm() != OK){
+		LOG_DBG("red pwm init fail\n");
+		return 0;
+	}
+
 	if (btInit() != OK){
 		LOG_DBG("bt init fail\n");
 		return 0;
