@@ -15,9 +15,11 @@
 #include "led_strip.h"
 #include "nvs_storage.h"
 
-#include <zephyr/drivers/pwm.h> //TODO move pwm?
-#include <zephyr/device.h>
-static const struct pwm_dt_spec red_pwm = PWM_DT_SPEC_GET(DT_ALIAS(pwm_led0));
+
+#include <zephyr/drivers/gpio.h>
+static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
+
+struct k_timer blink_timer;
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -35,20 +37,24 @@ bool shouldBleBeOn = true;
 
 
 //TODO brief
-int initRedPwm(void) {
-    if (!device_is_ready(red_pwm.dev)) {
-        printk("Error: PWM device %s is not ready\n", red_pwm.dev->name);
-        return ERROR;
-    }
-	return OK;
+void blink_expiry_fn(struct k_timer *timer_id) {
+    static bool led_is_on = false;
+    led_is_on = !led_is_on;
+    gpio_pin_set_dt(&led, led_is_on);
 }
 
 void redPwmOn(void) {
-
+	if (!device_is_ready(led.port)) {
+		return;
+	}
+    gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
+	k_timer_init(&blink_timer, blink_expiry_fn, NULL);
+    k_timer_start(&blink_timer, K_MSEC(500), K_MSEC(500));
 }
 
 void redPwmOff(void) {
-   
+	k_timer_stop(&blink_timer);
+    gpio_pin_set_dt(&led, 0);
 }
 
 /**

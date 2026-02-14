@@ -12,6 +12,8 @@
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/bluetooth/gatt.h>
+#include <zephyr/pm/pm.h>
+#include <zephyr/pm/device.h>
 
 //#include <zephyr/bluetooth/services/ias.h>
 #include <zephyr/bluetooth/hci.h> //TODO why
@@ -25,6 +27,7 @@ LOG_MODULE_REGISTER(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 #include "led_strip.h"
 #include "pm.h"
 #include "nvs_storage.h"
+#include "mic.h"
 
 
 
@@ -73,21 +76,17 @@ int main(void)
 		LOG_DBG("nvs Init failed\n");
 		return 0;
 	}
-	if (initRedPwm() != OK){
-		LOG_DBG("red pwm init fail\n");
-		return 0;
-	}
 
 	if (btInit() != OK){
 		LOG_DBG("bt init fail\n");
 		return 0;
 	}
-
+	LOG_DBG("ledstripinit\n");
 	if (ledStripInit() != OK){ 
 		LOG_DBG("LED strip init fail\n");
 		return 0;
 	}
-
+	LOG_DBG("starting bt\n");
 	while(!isBtReady()){
 		LOG_DBG("Bluetooth not ready\n");
 		k_msleep(SLEEP_TIME_MS); //TODO?
@@ -97,21 +96,21 @@ int main(void)
 		LOG_DBG("bt advertising fail\n");
 		return 0;
 	}
-
+	LOG_DBG("started advertising Bluetooth\n");
 	if (battVoltageInit() != OK){
 		LOG_DBG("VDDH ADC init failed\n");
 		return 0;
 	}
-
-	if (initMic() != OK){
-		LOG_DBG("Mic gpio init failed\n");
+	LOG_DBG("starting mic\n");
+	if (micInit() != OK){
+		LOG_DBG("Mic init failed\n");
 		return 0;
 	}
 
 	//when adv_work is added to work queue, restart_adv_handler is called when time is available. 
 	k_work_init(&adv_work, restart_adv_handler);
 	k_work_init(&shutoff_work, setfullShutOff);
-	LOG_DBG("started advertising Bluetooth\n");
+
 
 	// 3. Start the exec thread now that we are ready
     k_sem_give(&strip_ready_sem);

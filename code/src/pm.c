@@ -5,7 +5,6 @@
 */
 
 #include <zephyr/kernel.h>
-#include <zephyr/drivers/gpio.h>
 #include <zephyr/pm/pm.h>
 #include <zephyr/sys/poweroff.h>
 #include <zephyr/logging/log.h>
@@ -17,47 +16,11 @@
 #include "modes.h"
 #include "bt.h"
 #include "batt.h"
+#include "mic.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 struct k_work shutoff_work;
-
-
-//TODO move this and LED mic.c
-static const struct gpio_dt_spec mic_pwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
-
-
-
-/**
- * @brief Turn off microphone
- */
-void micOff(void) {
-    //TODO turn off PDM clocks etc first before turning off VCC
-    gpio_pin_configure_dt(&mic_pwr, GPIO_OUTPUT_LOW);
-}
-
-/**
- * @brief Turn on microphone
- */
-void micOn(void) {
-    gpio_pin_configure_dt(&mic_pwr, GPIO_OUTPUT_HIGH);
-    k_msleep(50); //wait for power to stabilize
-
-    //TODO start PDM
-}
-
-/**
- * @brief Initialize external microphone GPIO
- * 
- * @return ERROR or OK
- */
-int initMic(void) {
-    if(gpio_is_ready_dt(&mic_pwr)){
-        return OK;
-    } else{
-        return ERROR;
-    }
-}
 
 
 /**
@@ -92,8 +55,7 @@ static void fullShutOff(void){
  */
 void setfullShutOff(struct k_work *work)
 {
-    fullShutOff();
-    
+    fullShutOff();  
 }
 
 /**
@@ -108,7 +70,6 @@ void enableListeningMode(void){
     //stop mode thread
     //k_thread_suspend(modeThreadID);
     k_thread_abort(modeThreadID);
-
 
     //turn off led strip
     k_sleep(K_MSEC(10)); //delay to allow last send to stop

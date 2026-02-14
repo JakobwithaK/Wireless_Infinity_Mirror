@@ -47,7 +47,7 @@ static void readNVSSettings(struct user_settings *data) {
         data->autoOn0 = 0;                
         data->autoOff1 = 0;              
         data->autoOn1 = 0;               
-        data->audioSense = 0;            
+        data->audioSense = 100;            
         data->defaultMode = 0;            // MODE_RAINBOW_FADE
         data->defaultColor = 0;           // Red 
         data->defaultBrightness = 200;     

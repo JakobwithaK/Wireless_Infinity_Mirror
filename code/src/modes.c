@@ -17,6 +17,7 @@
 #include "common.h"
 #include "led_strip.h"
 #include "nvs_storage.h"
+#include "mic.h"
 
 
 
@@ -86,6 +87,13 @@ static void modeInit(uint8_t mode){
             animationState.data.colorCrash.moveIntervalB = 7;
             animationState.data.colorCrash.fadeVal = 220;
             animationState.secondaryColor.b = 50; //TODO set this/have a default
+            break;
+        case MODE_VOLUME_DISPLAY:
+            animationState.moveInterval = 1;
+            animationState.data.volumeDisplay.frameCount = 0;
+            animationState.data.volumeDisplay.rms_accumulator = 0;
+            animationState.data.volumeDisplay.sample_count = 0;
+            micOn();
             break;
         case MODE_BLUETOOTH_CONNECTED:
             animationState.moveInterval = 5;
@@ -176,6 +184,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
  */
 void modeRainbowSparkle(struct RainbowSparkle *state) {
     
+    //TODO fix if brightness is < 20 this mode fucking explodes because of overflow
     const uint8_t baseBrightness = animationState.brightness - 20;
     const uint8_t midBrightness = animationState.brightness - 10;
     
@@ -279,8 +288,6 @@ void modeSpinningMarquee(struct led_rgb mainColor, struct SpinningMarquee *state
     state->frameCount++;
 }
 
-//TODO add rainbow setting
-
 
 /**
  * @brief Random led gets selected to light up and fade
@@ -290,9 +297,6 @@ void modeSpinningMarquee(struct led_rgb mainColor, struct SpinningMarquee *state
  */
 void modeBugRandom(struct led_rgb mainColor, struct BugRandom *state) {        
     
-
-    
-
     // Fade all pixels to give trails/effects
     fadePixels(state->fadeVal, pixels);
 
@@ -339,6 +343,47 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
     }
 
     updateStrip(pixels);
+    state->frameCount++;
+}
+
+
+/**
+ * @brief Volume-based brightness. Reads amplitude from the mic and maps
+ * it to brightness, smoothing the result and applying it to all LEDs.
+ *
+ * @param state pointer to struct containing static variables
+ */
+static void modeVolumeDisplay(struct VolumeDisplay *state) {
+    //TODO many magic number
+    if(state->frameCount % animationState.moveInterval == 0){
+        int32_t amp = getAmplitude();
+        if (amp < 0) {
+            amp = 0;
+        } else if (amp > 65535) {
+            amp = 65535;
+        }
+
+        // clamp the max amplitude to 2^14~=16k and scale to 0-255. 
+        // scaled = (amp * 256) / X.   (amp * 2^8) / 2^14 = amp >> 6.
+        int32_t scaled = (amp >> 6);
+        if (scaled > 255) scaled = 255;
+
+        uint8_t raw_scaled = (uint8_t)scaled;
+
+        // IIR smoothing method. ((accum * (N-1)) + new_reading) / N. Lower N makes more smoothing
+        state->rms_accumulator = ((state->rms_accumulator * 7) + raw_scaled) >> 3;
+        uint8_t brightness = (uint8_t)state->rms_accumulator;
+
+        for (int i = 0; i < STRIP_NUM_PIXELS; i++) {   
+            if(nvsSettings.enBrighterBright){
+                HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]);
+            }else{
+                HSVToRGB(nvsSettings.defaultColor, 255,brightness >> 2, &pixels[i]);
+            }
+        }
+        
+        updateStrip(pixels);
+    }
     state->frameCount++;
 }
 
@@ -467,14 +512,12 @@ void modeBluetoothDisconnected(struct BluetoothDisconnected *state) {
                 updateStrip(pixels);
                 state->head++;
             } else {
-                // Animation finished
                 state->phase = 6;
             }
             state->frameCount = 1;
             break;
 
         case 6:
-            
             modeInit(animationState.previousMode);
             break;
 
@@ -539,6 +582,9 @@ void modeThread(void){
             case MODE_COLOR_CRASH:
                 
                 modeColorCrash(animationState.mainColor, animationState.secondaryColor, &animationState.data.colorCrash);
+                break;
+            case MODE_VOLUME_DISPLAY:
+                modeVolumeDisplay(&animationState.data.volumeDisplay);
                 break;
             case MODE_BLUETOOTH_CONNECTED:
                 modeBluetoothConnected(&animationState.data.bluetoothConnected);
@@ -611,6 +657,10 @@ void setMode(int mode){
     //TODO better fix that actually saves the mode?
     if(animationState.previousMode == MODE_BLUETOOTH_CONNECTED || animationState.previousMode == MODE_BLUETOOTH_DISCONNECTED){
         mode = DEFAULT_MODE;
+    }
+    //Turn off mic if it was on
+    else if(animationState.previousMode == MODE_VOLUME_DISPLAY){
+        micOff();
     }
     modeInit(mode);
 }

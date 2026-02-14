@@ -14,4 +14,5 @@ target_sources(app PRIVATE
     src/common.c
     src/led_strip.c
     src/nvs_storage.c
+    src/mic.c
 )

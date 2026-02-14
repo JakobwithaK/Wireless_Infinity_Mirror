@@ -17,8 +17,7 @@ typedef enum{
     MODE_SPINNING_MARQUEE,
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
-    MODE_VOLUME_LED,
-
+    MODE_VOLUME_DISPLAY,
 
     MODE_BLUETOOTH_CONNECTED,
     MODE_BLUETOOTH_DISCONNECTED,
@@ -86,7 +85,9 @@ struct BluetoothDisconnected{
     uint8_t phase; 
 };
 
-struct VolumeLed{
+//clamp maximum sensitivity from 65,535 to this number
+#define MIC_SENSITIVITY_THRESHOLD 15000
+struct VolumeDisplay{
     uint8_t frameCount;
     uint32_t rms_accumulator;
     uint16_t sample_count;
@@ -112,7 +113,7 @@ struct AnimationState {
         struct ColorCrash colorCrash;
         struct BluetoothConnected bluetoothConnected;
         struct BluetoothDisconnected bluetoothDisconnected;
-        struct VolumeLed volumeLed;
+        struct VolumeDisplay volumeDisplay;
     } data;
 };
 

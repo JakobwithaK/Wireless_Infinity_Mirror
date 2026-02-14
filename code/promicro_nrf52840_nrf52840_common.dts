@@ -108,7 +108,13 @@
 	status = "okay";
 };
 
-
+&pdm0 {
+    status = "okay";
+    pinctrl-0 = <&pdm0_default>;
+    pinctrl-1 = <&pdm0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-source = "PCLK32M";
+};
 
 &uart0 {
 	compatible = "nordic,nrf-uarte";
@@ -136,7 +142,8 @@
 };
 
  &pwm0 {
-	status = "okay";
+	status = "disabled";
+	//status = "okay";
 	pinctrl-0 = <&pwm0_default>;
 	pinctrl-1 = <&pwm0_sleep>;
 	pinctrl-names = "default", "sleep";

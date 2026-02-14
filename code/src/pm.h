@@ -8,6 +8,7 @@ extern k_tid_t const pmThreadID; //only needed here if something wants to kill/ 
 extern struct k_work shutoff_work;
 
 int initMic(void);
+int micoff();
 void setfullShutOff(struct k_work *work);
 
 
