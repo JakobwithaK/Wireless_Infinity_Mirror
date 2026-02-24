@@ -20,8 +20,9 @@
 #include "nvs_storage.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
-K_SEM_DEFINE(pm_thread_sem, 0, 1);
+K_SEM_DEFINE(pmThreadSem, 0, 1);
 struct k_work shutoff_work;
+
 
 /**
  * @brief put everything in the lowest power mode possible
@@ -36,13 +37,7 @@ static void fullShutOff(void){
     //turn off mic
     micOff();
 
-    //k_thread_suspend(modeThreadID);
-    k_thread_abort(modeThreadID);
-    k_thread_abort(pmThreadID);
-
-
     //turn off led strip
-    k_sleep(K_MSEC(100)); //delay to allow last i2s send to stop
     ledStripOff();
 
     // Deep Sleep mode, Ram is lost, CPU does nothing. 
@@ -55,7 +50,7 @@ static void fullShutOff(void){
  * @brief Callback to set full shutoff flag
  * 
  */
-void setfullShutOff(struct k_work *work)
+void fullShutOffWork(struct k_work *work)
 {
     fullShutOff();  
 }
@@ -68,15 +63,11 @@ void powerOffTimerExpired(struct k_timer *timer_id) {
 }
 
 
-
-K_TIMER_DEFINE(powerOffTimer, powerOffTimerExpired, NULL);
-
-
 /**
  * @brief leave only mic on
  * 
  */
-void enableListeningMode(void){
+void enableListeningMode(void){ //TODO
     
     //turn off bluetooth
     btShutdown();
@@ -99,7 +90,7 @@ void enableListeningMode(void){
 void pmThread(void){
     uint8_t batteryLevel;
     int32_t battVoltage;
-    k_sem_take(&pm_thread_sem, K_FOREVER); //block until main has initialized
+    k_sem_take(&pmThreadSem, K_FOREVER); //block until main has initialized
     LOG_DBG("Started power thread");
 
     //auto shutoff timer
@@ -119,7 +110,7 @@ void pmThread(void){
             batteryLevel = 0;
         }
         else{
-            batteryLevel = (battVoltage - 3300) / 9;
+            batteryLevel = (uint8_t)((battVoltage - 3300) / 9);
         }
 
         if(batteryLevel > 100){ 
@@ -141,8 +132,7 @@ void pmThread(void){
     }
 }
 
-// start modeThread thread
 
 K_THREAD_DEFINE(pmThreadID, 1024, pmThread, NULL, NULL, NULL,
 			    PM_THREAD_PRIORITY, 0, 0);
-
+K_TIMER_DEFINE(powerOffTimer, powerOffTimerExpired, NULL);

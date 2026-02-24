@@ -35,28 +35,29 @@ int battVoltageInit(void){
  */
 int32_t getBattVoltage(void){
     int16_t buf;
+    int32_t mVoltage;
     struct adc_sequence sequence = {
         .buffer = &buf,
         .buffer_size = sizeof(buf),
     };
     adc_sequence_init_dt(&vddh_chan, &sequence);
     if(adc_read(vddh_chan.dev, &sequence)< 0){
-        LOG_DBG("ADC read error");
+        LOG_ERR("ADC read error");
         return ERROR;
     }
 
     // Convert raw ADC value to millivolts 
-    int32_t val_mv = buf;
-    if(adc_raw_to_millivolts_dt(&vddh_chan, &val_mv) < 0){
-        LOG_DBG("ADC conversion error");
+    mVoltage = buf;
+    if(adc_raw_to_millivolts_dt(&vddh_chan, &mVoltage) < 0){
+        LOG_ERR("ADC conversion error");
         return ERROR;
     }
 
     // internal 1/5 divider
-    int32_t vddh_actual = val_mv * 5;
+    mVoltage = mVoltage * 5;
 
-    LOG_DBG("VDDH: %d mV\n", vddh_actual);
-    return vddh_actual;
+    LOG_DBG("VDDH: %d mV\n", mVoltage);
+    return mVoltage;
 }
 
 /**
@@ -64,7 +65,7 @@ int32_t getBattVoltage(void){
  * 
  * @return true or false
  */
-bool isCharging(){
+bool isCharging(void){
     int32_t voltage = getBattVoltage();
     if(voltage > 4500){
         return true;

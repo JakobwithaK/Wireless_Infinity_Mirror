@@ -1,3 +1,7 @@
+/*
+    nvs_storage.c
+    Non-Volatile Storage driver for persisting configuration to flash
+*/
 #ifndef SRC_NVS_STORAGE_H_
 #define SRC_NVS_STORAGE_H_
 

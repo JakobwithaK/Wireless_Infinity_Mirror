@@ -1,3 +1,8 @@
+/*
+    led_strip.c
+    Functions to control the LED strip and its pixels
+*/
+
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 #include <zephyr/drivers/gpio.h>
@@ -11,7 +16,6 @@
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 static const struct gpio_dt_spec reg3v3 = GPIO_DT_SPEC_GET(DT_ALIAS(ext_vcc), gpios); 
-
 static const struct device *const strip = DEVICE_DT_GET(DT_ALIAS(led_strip));
 
 
@@ -55,21 +59,21 @@ int ledStripInit(void)
 	if (device_is_ready(strip)) {
 		LOG_DBG("Found LED strip device %s\n", strip->name);
 	} else {
-		LOG_DBG("LED strip device %s is not ready\n", strip->name);
+		LOG_ERR("LED strip device %s is not ready\n", strip->name);
 		return ERROR;
 	}
 	if(initReg3v3() == OK){
 		LOG_DBG("Found 3v3 regulator GPIO \n");
 	}
 	else {
-		LOG_DBG("3v3 regulator GPIO not ready\n");
+		LOG_ERR("3v3 regulator GPIO not ready\n");
 		return ERROR;
 	}
 	
 	return OK;
 }
 
-///////////////////////////// strip utilities ////////////////////////////
+////////////////////////////* strip utilities *////////////////////////////
 /**
  * @brief Fade all pixels
  *
@@ -129,10 +133,6 @@ void HSVToRGB(const uint8_t hue, const uint8_t saturation, uint8_t brightness, s
     }
 }
 
-
-
-
-
 /**
  * @brief converts a 0 -> (STRIP_NUM_PIXELS - 1) number into a hue
  *  This hue has been tuned to make a desired red, orange, yellow, green, cyan, blue, purple
@@ -143,19 +143,9 @@ void HSVToRGB(const uint8_t hue, const uint8_t saturation, uint8_t brightness, s
  */
 uint8_t perfectRainbowHue(uint8_t ledNum){
     if(ledNum >= STRIP_NUM_PIXELS){
-        LOG_DBG("perfectRainbowHue error number of pixels");
+        LOG_ERR("perfectRainbowHue error number of pixels");
         return 0;
     }
-    /*
-    //square then divide by 256 to bring out noticeable orange and yellower yellow
-    uint8_t hue = (((ledNum * 255) / (STRIP_NUM_PIXELS)) * ((ledNum * 255) / (STRIP_NUM_PIXELS)) >> 8);
-
-    //get rid of gross green
-    if (hue > 35){
-        hue += 25;
-    }
-    return hue; */
-
     //Using a LUT instead since there are only 7
     const uint8_t rainbowMap[7] = { 0,   5,   20,  71,  107, 170, 220};
     return rainbowMap[ledNum];

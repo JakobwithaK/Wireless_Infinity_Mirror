@@ -1,10 +1,16 @@
+/*
+    config.h
+    configuration for modes and thread priority.
+    Includes structs for each modes static variables. 
+*/
+
 #ifndef SRC_CONFIG_H_
 #define SRC_CONFIG_H_
 
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 
-#define CUSTOM_STRING "Ishas Infinity Mirror"
+#define CUSTOM_STRING "Infinity Mirror"
 
 
 #define    MODE_THREAD_PRIORITY 7
@@ -14,7 +20,7 @@
 
 typedef enum{
     MODE_RAINBOW_FADE,
-    MODE_DEFAULT = MODE_RAINBOW_FADE,
+    DEFAULT_MODE = MODE_RAINBOW_FADE,
     MODE_SMOOTH_COMET,
     MODE_RAINBOW_COMET,
     MODE_RAINBOW_SPARKLE,
@@ -23,14 +29,13 @@ typedef enum{
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
     MODE_VOLUME_DISPLAY,
-    NUM_MODES,
-
-    MODE_BLUETOOTH_CONNECTED,
-    MODE_BLUETOOTH_DISCONNECTED
+    
+    NUM_USER_MODES,
+    MODE_BLUETOOTH_CONNECTED = NUM_USER_MODES,
+    MODE_BLUETOOTH_DISCONNECTED,
+    NUM_MODES
 
 }   modesList;
-
-#define DEFAULT_MODE MODE_RAINBOW_FADE
 
 struct RainbowFade{
     uint8_t hue;
@@ -90,7 +95,6 @@ struct BluetoothDisconnected{
     uint8_t phase; 
 };
 
-
 struct VolumeDisplay{
     uint8_t frameCount;
     uint32_t rms_accumulator;
@@ -98,15 +102,14 @@ struct VolumeDisplay{
 };
 
 struct AnimationState {
-    volatile uint8_t currMode;     
-    volatile uint8_t moveInterval;
-    volatile uint8_t brightness;
+    uint8_t currMode; 
+    uint8_t previousMode;     
+    uint8_t moveInterval;
+    uint8_t brightness;
     uint8_t speed;
-    //uint32_t frame;  
     struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 
-    uint8_t previousMode; 
-
+    
     union {
         struct RainbowFade rainbowFade;
         struct SmoothComet smoothComet;
@@ -121,6 +124,5 @@ struct AnimationState {
         struct VolumeDisplay volumeDisplay;
     } data;
 };
-
 
 #endif /* SRC_CONFIG_H_ */

@@ -29,13 +29,13 @@ static struct led_rgb pixels[STRIP_NUM_PIXELS];
 /* ==================== Thread Configuration ==================== */
 #define STACKSIZE 1024  /* RAM in bytes reserved for thread stack */
 #define MODE_EXEC_PRIORITY 7
-K_SEM_DEFINE(strip_ready_sem, 0, 1);
+K_SEM_DEFINE(modeThreadSem, 0, 1);
 
 
 /* ==================== Global State ==================== */
 struct AnimationState animationState = {0};
 struct k_timer modeTimer;
-struct k_work set_mode_work;
+struct k_work incrementModeWork;
 /**
  * @brief Initialize the animation state for a specific mode, run at start of each mode
  *
@@ -314,7 +314,7 @@ void modeBugRandom(struct led_rgb mainColor, struct BugRandom *state) {
 }
 
 
-//TODO add direction swapper and double speed changer. maybe just direction swapper
+//TODO add direction swapper
 /**
  * @brief Two comets of different colors moving at different speeds. Colors mix 
  * 
@@ -549,7 +549,7 @@ void modeBluetoothDisconnected(struct BluetoothDisconnected *state) {
 void modeThread(void){
 
     LOG_DBG("Mode Exec waiting\n");
-    k_sem_take(&strip_ready_sem, K_FOREVER); //block until main has initialized
+    k_sem_take(&modeThreadSem, K_FOREVER); //block until main has initialized
     LOG_DBG("Mode Exec going now\n");
     
     //set default settings from non volatile storage
@@ -623,7 +623,15 @@ void modeThread(void){
  * @brief Increment mode by 1 and reset timer
  */
 void incrementMode(struct k_work *work) {
-    setMode(getMode() + 1);
+    uint8_t mode = getMode();
+
+    if(mode >= NUM_USER_MODES){
+        mode = 0;
+    }
+    else{
+        mode++;
+    }
+    setMode(mode);
     if(nvsSettings.autoOff1 > 0){
         k_timer_start(&modeTimer, K_MINUTES(nvsSettings.autoOff1), K_NO_WAIT); 
     }
@@ -634,7 +642,7 @@ void incrementMode(struct k_work *work) {
  * @brief bluetooth shutoff timer expiry callback
  */
 void modeTimerExpired(struct k_timer *timer_id) {
-    k_work_submit(&set_mode_work);
+    k_work_submit(&incrementModeWork);
 
 }
 
@@ -682,14 +690,13 @@ void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){
  *
  * @param mode The mode to switch to
  */
-void setMode(int mode){ 
+void setMode(uint8_t mode){ 
     if (mode >= NUM_MODES){
         LOG_DBG("Invalid mode: %d\n", mode);
         mode = DEFAULT_MODE;
     }
     animationState.previousMode = getMode();
     //stop from getting stuck in the connected mode if sudden disconnect happens after connection.
-    //TODO better fix that actually saves the mode?
     if(animationState.previousMode == MODE_BLUETOOTH_CONNECTED || animationState.previousMode == MODE_BLUETOOTH_DISCONNECTED){
         mode = DEFAULT_MODE;
     }

@@ -1,3 +1,8 @@
+/*
+    mic.c
+    Functions to control the PDM microphone MP34DT01
+*/
+
 #include <zephyr/kernel.h>
 #include <zephyr/audio/dmic.h>
 #include <zephyr/logging/log.h>
@@ -8,8 +13,6 @@
 #include "mic.h"
 #include "common.h"
 #include "config.h"
-
-//TODO better error handling
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -24,31 +27,29 @@ LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 #define MAX_BLOCK_SIZE BLOCK_SIZE(MAX_SAMPLE_RATE, 1)
 #define BLOCK_COUNT 8
-
 #define THREAD_STACK_SIZE 2048
 
 //TODO figure out clap detection or just use loud noise
-#define CLAP_THRESHOLD 10000       
+/* #define CLAP_THRESHOLD 10000       
 #define MIN_QUIET_LEVEL   4000   // Volume must drop below this to count as "silence"
 #define CLAP_COOLDOWN_MS 150     
-#define CLAP_WINDOW_MS   1000
+#define CLAP_WINDOW_MS   1000 */
 
-K_MEM_SLAB_DEFINE_STATIC(mem_slab, MAX_BLOCK_SIZE, BLOCK_COUNT, 4);
-
+K_MEM_SLAB_DEFINE_STATIC(micMemSlab, MAX_BLOCK_SIZE, BLOCK_COUNT, 4);
 K_SEM_DEFINE(micSem, 0, 1); //start locked
 
-static const struct device *mic_dev = DEVICE_DT_GET(DT_NODELABEL(pdm0));
-static const struct gpio_dt_spec mic_pwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
-static struct dmic_cfg global_cfg;
-static struct pcm_stream_cfg global_stream;
+static const struct device *micDev = DEVICE_DT_GET(DT_NODELABEL(pdm0));
+static const struct gpio_dt_spec micPwr = GPIO_DT_SPEC_GET(DT_ALIAS(mic_pwr), gpios);
+static struct dmic_cfg micCfg;
+static struct pcm_stream_cfg micStream;
 
-static bool is_running = false;
+static bool micRunning = false;
 static int32_t amplitude;
 
-static bool clap2Detected = false;
+/*static bool clap2Detected = false;
 static bool clap1Detected = false;
 static int64_t lastClapTime = 0;
-static bool has_silence_occurred = true;
+static bool has_silence_occurred = true; */
 
 /**
  * @brief Get the amplitude of the microphone
@@ -62,13 +63,13 @@ int32_t getAmplitude(void){
  * @brief Checks if a double clap occurred since the last call.
  * @return true if detected, false otherwise.
  */
-bool wasClapDetected(void) {
+/*bool wasClapDetected(void) {
     if (clap2Detected) {
         clap2Detected = false; // Reset
         return true;
     }
     return false;
-}
+} */
 
 /**
  * @brief When microphone is running, this thread 
@@ -80,14 +81,13 @@ void micThread(void) {
     int ret;
 
     while (1) {
-        if (!is_running) {
+        if (!micRunning) {
             k_sem_take(&micSem, K_FOREVER);
             continue;
         }
-		/* Release buffer back to slab */
-		//k_mem_slab_free(&mem_slab, buffer);
+
         /* Wait for PDM data */
-        ret = dmic_read(mic_dev, 0, &buffer, &size, READ_TIMEOUT);
+        ret = dmic_read(micDev, 0, &buffer, &size, READ_TIMEOUT);
 
         if (ret == 0 && size > 0) {
             int16_t *samples = (int16_t *)buffer;
@@ -132,10 +132,10 @@ void micThread(void) {
 				}
 			}*/
             /* Release buffer back to slab */
-            k_mem_slab_free(&mem_slab, buffer);
         } else if (ret < 0) {
             LOG_WRN("PDM read error/timeout: %d", ret);
         }
+        k_mem_slab_free(&micMemSlab, buffer);
     }
 }
 
@@ -145,37 +145,34 @@ void micThread(void) {
  * @return ERROR or OK
  */
 int micInit(void) {
-
-    if (!device_is_ready(mic_dev)) {
+    int ret;
+    if (!device_is_ready(micDev)) {
         LOG_ERR("PDM device not ready");
         return ERROR;
     }
 
-    global_stream.pcm_width = SAMPLE_BIT_WIDTH;
-    global_stream.mem_slab  = &mem_slab;
+    micStream.pcm_width = SAMPLE_BIT_WIDTH;
+    micStream.mem_slab  = &micMemSlab;
    
-    global_cfg.io.min_pdm_clk_freq = 1000000;
-    //global_cfg.io.max_pdm_clk_freq = 3200000;
-    global_cfg.io.max_pdm_clk_freq = 2400000; //don't need speed so high
-    global_cfg.io.min_pdm_clk_dc   = 40;
-    global_cfg.io.max_pdm_clk_dc   = 60;
-    //global_cfg.io.pdm_clk_pol = 0;
-    //global_cfg.io.pdm_data_pol = 0;
-	global_cfg.channel.req_num_streams = 1;
+    micCfg.io.min_pdm_clk_freq = 1000000;
+    //micCfg.io.max_pdm_clk_freq = 3200000;
+    micCfg.io.max_pdm_clk_freq = 2400000; //don't need speed so high
+    micCfg.io.min_pdm_clk_dc   = 40;
+    micCfg.io.max_pdm_clk_dc   = 60;
+	micCfg.channel.req_num_streams = 1;
 
-    global_cfg.channel.req_num_chan = 1;
-    global_cfg.channel.req_chan_map_lo = dmic_build_channel_map(0, 0, PDM_CHAN_LEFT);
-    global_stream.pcm_rate  = MAX_SAMPLE_RATE;
-    global_stream.block_size = BLOCK_SIZE(MAX_SAMPLE_RATE, 1);
+    micCfg.channel.req_num_chan = 1;
+    micCfg.channel.req_chan_map_lo = dmic_build_channel_map(0, 0, PDM_CHAN_LEFT);
+    micStream.pcm_rate  = MAX_SAMPLE_RATE;
+    micStream.block_size = BLOCK_SIZE(MAX_SAMPLE_RATE, 1);
 
-    global_cfg.streams = &global_stream;
+    micCfg.streams = &micStream;
 	LOG_DBG("configuring mic");
-    int ret = dmic_configure(mic_dev, &global_cfg);
+    ret = dmic_configure(micDev, &micCfg);
     if (ret < 0) {
-        LOG_DBG("Failed to configure: %d", ret);
+        LOG_ERR("Failed to configure mic: %d", ret);
         return ERROR;
     }
-	//micOn();
     return OK;
 }
 
@@ -185,17 +182,18 @@ int micInit(void) {
  * @return ERROR or OK
  */
 int micOn(void) {
-	gpio_pin_configure_dt(&mic_pwr, GPIO_OUTPUT_HIGH);
+    int ret;
+	gpio_pin_configure_dt(&micPwr, GPIO_OUTPUT_HIGH);
 	k_msleep(50); //wait for power to stabilize
-	int ret = dmic_trigger(mic_dev, DMIC_TRIGGER_START);
+	ret = dmic_trigger(micDev, DMIC_TRIGGER_START);
     k_msleep(10);
 	if (ret == 0) {
-        is_running = true;
+        micRunning = true;
         k_sem_give(&micSem);
         LOG_DBG("Microphone on");
 		return OK;
     } else {
-        LOG_DBG("failed to start Mic: %d", ret);
+        LOG_ERR("failed to start Mic: %d", ret);
 		return ERROR;
     }
 }
@@ -206,15 +204,16 @@ int micOn(void) {
  * @return ERROR or OK
  */
 int micOff(void) {
-    is_running = false;
+    int ret;
+    micRunning = false;
     
-	int ret = dmic_trigger(mic_dev, DMIC_TRIGGER_STOP);
+	ret = dmic_trigger(micDev, DMIC_TRIGGER_STOP);
 	if (ret != 0) {
-        LOG_DBG("dmic trigger failed");
+        LOG_ERR("dmic trigger failed");
 		return ERROR;
     } 
 	k_msleep(50); //wait for power to stabilize
-	gpio_pin_configure_dt(&mic_pwr, GPIO_OUTPUT_LOW);
+	gpio_pin_configure_dt(&micPwr, GPIO_OUTPUT_LOW);
     k_sem_reset(&micSem);
     LOG_DBG("Microphone off");
 	return OK;

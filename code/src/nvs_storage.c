@@ -13,8 +13,9 @@
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
-struct user_settings nvsSettings;
+#define SECTOR_COUNT 5
 
+struct user_settings nvsSettings;
 /* NVS mount point */
 static struct nvs_fs fs;
 
@@ -24,7 +25,7 @@ static struct nvs_fs fs;
  * @param data. Struct to pass data into
  */
 void writeNVSSettings(struct user_settings *data) {
-    // nvs_write handles the "erase-before-write" logic and wear leveling
+    // nvs_write handles the erase then write logic and wear leveling
     int rc = nvs_write(&fs, SETTINGS_STRUCT_ID, data, sizeof(struct user_settings));
     if (rc < 0) {
         LOG_ERR("Error saving: %d\n", rc);
@@ -32,6 +33,7 @@ void writeNVSSettings(struct user_settings *data) {
         LOG_DBG("Saved %d bytes\n", rc);
     }
 }
+
 /**
  * @brief Read data from NVS
  * 
@@ -56,9 +58,8 @@ static void readNVSSettings(struct user_settings *data) {
     } else if (rc > 0) {
         LOG_DBG("Settings loaded successfully!\n");
         unsigned char* byte_ptr = (unsigned char*)data;
-        for(int i =0; i < 10; i++){ //TODO magic num
+        for(int i =0; i < sizeof(data); i++){
             LOG_DBG("%02X ", byte_ptr[i]);
-
         }
     }
 }
@@ -80,7 +81,7 @@ int nvsStorageInit(void)
     ret = flash_get_page_info_by_offs(fs.flash_device, fs.offset, &info);
     
     fs.sector_size = info.size;
-    fs.sector_count = 5; 
+    fs.sector_count = SECTOR_COUNT; 
 
     ret = nvs_mount(&fs);
     if (ret) {
