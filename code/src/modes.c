@@ -34,7 +34,8 @@ K_SEM_DEFINE(strip_ready_sem, 0, 1);
 
 /* ==================== Global State ==================== */
 struct AnimationState animationState = {0};
-
+struct k_timer modeTimer;
+struct k_work set_mode_work;
 /**
  * @brief Initialize the animation state for a specific mode, run at start of each mode
  *
@@ -118,9 +119,10 @@ static void modeRainbowFade(struct RainbowFade *state) {
 
     if (state->frameCount % animationState.moveInterval == 0) {
     // Set all pixels to current hue
-        for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-            HSVToRGB(state->hue, 255, animationState.brightness, &pixels[i]);
-        }
+     
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        HSVToRGB(state->hue, 255, animationState.brightness, &pixels[i]);
+    }
 
         updateStrip(pixels);
         state->hue += step; //automatically resets after 255 (max hue value)
@@ -165,7 +167,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
         index = (state->head - i + STRIP_NUM_PIXELS) % STRIP_NUM_PIXELS;
         hue = perfectRainbowHue(i);
         brightness = animationState.brightness >> ((i * 3) >> 2);
-        HSVToRGB(hue, 255, brightness, &pixels[index]);
+        HSVToRGB(hue, 255, brightness, &pixels[index]); // brightness is double shifted here. Nobody will notice
     }
 
     // Move comet head
@@ -185,6 +187,7 @@ static void modeRainbowComet(struct RainbowComet *state) {
 void modeRainbowSparkle(struct RainbowSparkle *state) {
     
     //TODO fix if brightness is < 20 this mode fucking explodes because of overflow
+    //also make actually sparkle
     const uint8_t baseBrightness = animationState.brightness - 20;
     const uint8_t midBrightness = animationState.brightness - 10;
     
@@ -356,6 +359,13 @@ void modeColorCrash(struct led_rgb mainColor, struct led_rgb secondaryColor, str
 static void modeVolumeDisplay(struct VolumeDisplay *state) {
     //TODO many magic number
     if(state->frameCount % animationState.moveInterval == 0){
+        int32_t scaled;
+        uint8_t rawScaled;
+        uint8_t brightness;
+        uint8_t oldWeight;
+        uint8_t newWeight;
+
+
         int32_t amp = getAmplitude();
         if (amp < 0) {
             amp = 0;
@@ -363,24 +373,29 @@ static void modeVolumeDisplay(struct VolumeDisplay *state) {
             amp = 65535;
         }
 
-        // clamp the max amplitude to 2^14~=16k and scale to 0-255. 
-        // scaled = (amp * 256) / X.   (amp * 2^8) / 2^14 = amp >> 6.
-        int32_t scaled = (amp >> 6);
+        
+        // use brightness as a scale for sensitivity. default to 16 brightness
+        scaled = (amp * animationState.brightness) >> 10;
         if (scaled > 255) scaled = 255;
+        rawScaled = (uint8_t)scaled;
 
-        uint8_t raw_scaled = (uint8_t)scaled;
-
+        // use animationState.moveInterval as a smoothing variable (1-32)
+        oldWeight = 32 - animationState.moveInterval;
+        newWeight = animationState.moveInterval;
+        
+        //TODO high moveInterval makes the animation very choppy. add fading or limit how fast it can drop
+        //TODO yeah fix this id looks like garbage without smoothing
         // IIR smoothing method. ((accum * (N-1)) + new_reading) / N. Lower N makes more smoothing
-        state->rms_accumulator = ((state->rms_accumulator * 7) + raw_scaled) >> 3;
-        uint8_t brightness = (uint8_t)state->rms_accumulator;
+        state->rms_accumulator = ((state->rms_accumulator * oldWeight) + (rawScaled * newWeight)) >> 5;
+        brightness = (uint8_t)state->rms_accumulator;
 
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {   
-            if(nvsSettings.enBrighterBright){
-                HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]);
-            }else{
-                HSVToRGB(nvsSettings.defaultColor, 255,brightness >> 2, &pixels[i]);
-            }
+            HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]); 
         }
+
+        //if(wasClapDetected()){
+        //    setMode(MODE_RAINBOW_FADE);
+        //}
         
         updateStrip(pixels);
     }
@@ -539,21 +554,23 @@ void modeThread(void){
     
     //set default settings from non volatile storage
     animationState.currMode = nvsSettings.defaultMode;  
+    HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness, &animationState.mainColor);
     if(nvsSettings.enBrighterBright){
-        HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness, &animationState.mainColor);
         animationState.brightness = nvsSettings.defaultBrightness;
     }else{
-        HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness >> 2, &animationState.mainColor);
         animationState.brightness = (nvsSettings.defaultBrightness >> 2);
     }
 
     //init previous mode
     animationState.previousMode = DEFAULT_MODE;
-
-    
+    if(nvsSettings.autoOff1 > 0){
+        LOG_DBG("started timer for %d minutes", nvsSettings.autoOff1);
+        k_timer_start(&modeTimer, K_MINUTES(nvsSettings.autoOff1), K_NO_WAIT);
+    }
 
     //Initialize the default mode
-    modeInit(animationState.currMode);
+    LOG_DBG("Mode thread setting mode to: %d", nvsSettings.defaultMode);
+    modeInit(nvsSettings.defaultMode);
 
     while(1){
         switch (animationState.currMode){
@@ -602,14 +619,44 @@ void modeThread(void){
 
 }
 
+/**
+ * @brief Increment mode by 1 and reset timer
+ */
+void incrementMode(struct k_work *work) {
+    setMode(getMode() + 1);
+    if(nvsSettings.autoOff1 > 0){
+        k_timer_start(&modeTimer, K_MINUTES(nvsSettings.autoOff1), K_NO_WAIT); 
+    }
+    LOG_DBG("reset timer: %d", nvsSettings.autoOff1);
+}
 
 /**
- * @brief Set the animation speed/interval for the current mode
+ * @brief bluetooth shutoff timer expiry callback
+ */
+void modeTimerExpired(struct k_timer *timer_id) {
+    k_work_submit(&set_mode_work);
+
+}
+
+/**
+ * @brief Set the animation speed/interval for the current mode. move interval becomes 1 - 32
  *
  * @param speed (0-255), where 255 is fastest and 0 is slowest
  */
 void setSpeed(uint8_t speed){
     animationState.moveInterval = 1 + ((255 - speed) >> 3);
+    LOG_DBG("move Intvl: %d\n", animationState.moveInterval);
+    animationState.speed = speed;
+}
+
+/**
+ * @brief Get the animation speed/interval for the current mode. 
+ *
+ * @return speed (0-255), where 255 is fastest and 0 is slowest
+ */
+uint8_t getSpeed(void) {
+    // We cast the struct pointer to a uint8_t pointer
+    return animationState.speed;
 }
 
 /**
@@ -620,26 +667,14 @@ void setSpeed(uint8_t speed){
  * @param brightness (0-255)
  */
 void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){ 
+    HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
     if(nvsSettings.enBrighterBright){
-        HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
         animationState.brightness = brightness;
     }
     else{
-        HSVToRGB(hsv, 255, (brightness >> 2), &animationState.mainColor);
         animationState.brightness = (brightness >> 2);
     }
     setSpeed(speed);
-}
-
-
-/**
- * @brief Get the current main color
- *
- * @return Pointer to the main color led_rgb values
- */
-uint8_t* getMainColor(void) {
-    // We cast the struct pointer to a uint8_t pointer
-    return (uint8_t *)&animationState.mainColor; 
 }
 
 /**
@@ -662,6 +697,7 @@ void setMode(int mode){
     else if(animationState.previousMode == MODE_VOLUME_DISPLAY){
         micOff();
     }
+    
     modeInit(mode);
 }
 
@@ -684,3 +720,5 @@ uint8_t getMode(void){
 // 0 = delay after boot before starting thread
 K_THREAD_DEFINE(modeThreadID, STACKSIZE, modeThread, NULL, NULL, NULL,
 			    MODE_EXEC_PRIORITY, 0, 0);
+
+K_TIMER_DEFINE(modeTimer, modeTimerExpired, NULL);

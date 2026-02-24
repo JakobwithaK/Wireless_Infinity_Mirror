@@ -4,8 +4,13 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
 
+#define CUSTOM_STRING "Ishas Infinity Mirror"
+
+
 #define    MODE_THREAD_PRIORITY 7
 #define    PM_THREAD_PRIORITY 8
+#define    MIC_THREAD_PRIORITY 6 //higher than mode thread/leds
+
 
 typedef enum{
     MODE_RAINBOW_FADE,
@@ -18,11 +23,11 @@ typedef enum{
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
     MODE_VOLUME_DISPLAY,
+    NUM_MODES,
 
     MODE_BLUETOOTH_CONNECTED,
-    MODE_BLUETOOTH_DISCONNECTED,
+    MODE_BLUETOOTH_DISCONNECTED
 
-    NUM_MODES
 }   modesList;
 
 #define DEFAULT_MODE MODE_RAINBOW_FADE
@@ -85,8 +90,7 @@ struct BluetoothDisconnected{
     uint8_t phase; 
 };
 
-//clamp maximum sensitivity from 65,535 to this number
-#define MIC_SENSITIVITY_THRESHOLD 15000
+
 struct VolumeDisplay{
     uint8_t frameCount;
     uint32_t rms_accumulator;
@@ -97,6 +101,7 @@ struct AnimationState {
     volatile uint8_t currMode;     
     volatile uint8_t moveInterval;
     volatile uint8_t brightness;
+    uint8_t speed;
     //uint32_t frame;  
     struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 

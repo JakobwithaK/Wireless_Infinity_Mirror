@@ -10,5 +10,6 @@ int micOn(void);
 int micInit(void);
 
 int32_t getAmplitude(void);
+bool wasClapDetected(void);
 
 #endif /* SRC_MIC_H_  */

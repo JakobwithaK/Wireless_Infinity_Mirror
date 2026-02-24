@@ -17,11 +17,11 @@
 #include "bt.h"
 #include "batt.h"
 #include "mic.h"
+#include "nvs_storage.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
-
+K_SEM_DEFINE(pm_thread_sem, 0, 1);
 struct k_work shutoff_work;
-
 
 /**
  * @brief put everything in the lowest power mode possible
@@ -49,6 +49,8 @@ static void fullShutOff(void){
     sys_poweroff(); 
 }
 
+
+
 /**
  * @brief Callback to set full shutoff flag
  * 
@@ -57,6 +59,18 @@ void setfullShutOff(struct k_work *work)
 {
     fullShutOff();  
 }
+
+/**
+ * @brief full shutoff timer expiry callback
+ */
+void powerOffTimerExpired(struct k_timer *timer_id) {
+    fullShutOff();
+}
+
+
+
+K_TIMER_DEFINE(powerOffTimer, powerOffTimerExpired, NULL);
+
 
 /**
  * @brief leave only mic on
@@ -80,28 +94,50 @@ void enableListeningMode(void){
 
 
 /**
- * @brief Thread to do power management
+ * @brief Power management thread
  */
 void pmThread(void){
-    //TODO timer in here that times out when auto off time is hit
-
+    uint8_t batteryLevel;
+    int32_t battVoltage;
+    k_sem_take(&pm_thread_sem, K_FOREVER); //block until main has initialized
     LOG_DBG("Started power thread");
+
+    //auto shutoff timer
+    if(nvsSettings.autoOff0 > 0){
+        k_timer_start(&powerOffTimer, K_MINUTES(nvsSettings.autoOff0), K_NO_WAIT);
+    }
+    
     while(1){
-        k_sleep(K_MSEC(10000));
+        
         //check VDDH/batt voltage. If < 3.3V, go into full shutoff mode.
-        int32_t battVoltage = getBattVoltage();
-        uint8_t batteryLevel = (battVoltage - 3300) / 9;
+        battVoltage = getBattVoltage();
+        if(battVoltage < 0){
+            LOG_DBG("battery error %d.", battVoltage);
+            batteryLevel = 0;
+        }
+        else if(battVoltage < 3300){
+            batteryLevel = 0;
+        }
+        else{
+            batteryLevel = (battVoltage - 3300) / 9;
+        }
+
         if(batteryLevel > 100){ 
             batteryLevel = 100;
         }
-
         bt_bas_set_battery_level(batteryLevel); 
-            
-        //TODO error checking for getBattVoltage
+
         if(battVoltage < 3300 && battVoltage >= 0){
             LOG_DBG("batt voltage too low, shutdown %d.", battVoltage);
             fullShutOff();
         }
+        else if(battVoltage > 4500){ //we are charging
+            //restart auto shutoff
+            if(nvsSettings.autoOff0 > 0){
+                k_timer_start(&powerOffTimer, K_MINUTES(nvsSettings.autoOff0), K_NO_WAIT);
+            }
+        }
+        k_sleep(K_MSEC(10000));
     }
 }
 
@@ -109,3 +145,4 @@ void pmThread(void){
 
 K_THREAD_DEFINE(pmThreadID, 1024, pmThread, NULL, NULL, NULL,
 			    PM_THREAD_PRIORITY, 0, 0);
+

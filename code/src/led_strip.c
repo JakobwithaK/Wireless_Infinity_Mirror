@@ -6,6 +6,7 @@
 #include "led_strip.h"
 #include "config.h"
 #include "common.h"
+#include "nvs_storage.h"
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -104,11 +105,15 @@ void updateStrip(struct led_rgb *pixelValues) {
  * @param brightness 0-255 brightness of LED
  * @param rgb. Pointer to rgb struct to return RGB values
  */
-void HSVToRGB(const uint8_t hue, const uint8_t saturation, const uint8_t brightness, struct led_rgb *rgb){
+void HSVToRGB(const uint8_t hue, const uint8_t saturation, uint8_t brightness, struct led_rgb *rgb){
     uint8_t region, remainder, baseLevel, fading, rising;
 
     region = hue / 43; //convert hue to 0-5
     remainder = (hue - (region * 43)) * 6; 
+
+    if(nvsSettings.enBrighterBright == 0){
+        brightness = (brightness >> 2);
+    }
 
     baseLevel = (brightness * (255 - saturation)) >> 8; //calculate base color
     fading = (brightness * (255 - ((saturation * remainder) >> 8))) >> 8; //calculate color fading out

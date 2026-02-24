@@ -11,7 +11,9 @@ int btStopAdvertising(void);
 int btShutdown(void);
 
 void restart_adv_handler(struct k_work *work);
-extern struct k_work adv_work;
+void btShutdownCallback(struct k_work *work);
+extern struct k_work bt_adv_work;
+extern struct k_work bt_shutdown_work;
 
 #endif /* SRC_BT_H_ */
 

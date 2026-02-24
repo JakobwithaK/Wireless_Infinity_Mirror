@@ -29,7 +29,7 @@ void writeNVSSettings(struct user_settings *data) {
     if (rc < 0) {
         LOG_ERR("Error saving: %d\n", rc);
     } else {
-        LOG_ERR("Saved %d bytes\n", rc);
+        LOG_DBG("Saved %d bytes\n", rc);
     }
 }
 /**
@@ -55,6 +55,11 @@ static void readNVSSettings(struct user_settings *data) {
         data->enWakeFromSound = 0;        // Enable wake from sound
     } else if (rc > 0) {
         LOG_DBG("Settings loaded successfully!\n");
+        unsigned char* byte_ptr = (unsigned char*)data;
+        for(int i =0; i < 10; i++){ //TODO magic num
+            LOG_DBG("%02X ", byte_ptr[i]);
+
+        }
     }
 }
 

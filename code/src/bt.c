@@ -4,7 +4,7 @@
 #include <zephyr/bluetooth/gatt.h>
 #include <zephyr/bluetooth/services/bas.h>
 //#include <zephyr/bluetooth/services/ias.h>
-#include <zephyr/bluetooth/hci.h> //TODO why
+#include <zephyr/bluetooth/hci.h>
 #include <zephyr/logging/log.h>
 
 #include "bt.h"
@@ -20,41 +20,51 @@
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 
 struct k_timer blink_timer;
+struct k_timer btOffTimer;
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 
-#define BT_COLORS 4 //TODO name
+#define BT_MODE_CONFIG_SIZE 4
 #define BT_MODE_SIZE 1
 #define BT_SETTINGS 10
+#define BT_OFF_TIMER_MINS 5
+#define RED_LED_PERIOD_MS 1000
 
 #define BT_UUID_CUSTOM_SERVICE_VAL BT_UUID_128_ENCODE(0xb4e1ba00, 0x7c45, 0x422c, 0x8060, 0x48b6f1640c6a)
 #define BT_UUID_MY_CUSTOM_SERVICE BT_UUID_DECLARE_128(BT_UUID_CUSTOM_SERVICE_VAL)
 
-volatile bool bleReady = false;
-bool shouldBleBeOn = true;
+static volatile bool bleReady = false;
+static volatile bool shouldBleBeOn = true;
 
+/**
+ * @brief callback to toggle LED
+ */
 
-
-//TODO brief
-void blink_expiry_fn(struct k_timer *timer_id) {
+void blinkCallback(struct k_timer *timer_id) {
     static bool led_is_on = false;
     led_is_on = !led_is_on;
     gpio_pin_set_dt(&led, led_is_on);
 }
 
+/**
+ * @brief Turn on the blinking Red LED at Period RED_LED_PERIOD
+ */
 void redPwmOn(void) {
 	if (!device_is_ready(led.port)) {
 		return;
 	}
     gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
-	k_timer_init(&blink_timer, blink_expiry_fn, NULL);
-    k_timer_start(&blink_timer, K_MSEC(500), K_MSEC(500));
+	k_timer_init(&blink_timer, blinkCallback, NULL);
+    k_timer_start(&blink_timer, K_MSEC(RED_LED_PERIOD_MS / 2), K_MSEC(RED_LED_PERIOD_MS / 2));
 }
 
+/**
+ * @brief Turn off the blinking Red LED
+ */
 void redPwmOff(void) {
 	k_timer_stop(&blink_timer);
-    gpio_pin_set_dt(&led, 0);
+    gpio_pin_set_dt(&led, 0); //TODO should be 1?
 }
 
 /**
@@ -74,7 +84,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_COLORS) {
+	if (offset + len > BT_MODE_CONFIG_SIZE) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
     LOG_DBG("main color set to HSV: %d, HSV2: %d, speed: %d, Brightness: %d\n", data[0], data[1], data[2], data[3]);
@@ -89,10 +99,12 @@ static ssize_t writeColor(struct bt_conn *conn,
 static ssize_t readColor(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
-	uint8_t *color = getMainColor();
+	//speed changes between modes so it is the only thing that needs to be sent back. 
+	// main color and brightness stay
+	uint8_t data[BT_MODE_CONFIG_SIZE] = {0, 0, getSpeed(), 0};
 
-	return bt_gatt_attr_read(conn, attr, buf, len, offset, color,
-				 BT_COLORS);
+	return bt_gatt_attr_read(conn, attr, buf, len, offset, data,
+				 sizeof(data));
 }
 
 /**
@@ -181,7 +193,7 @@ static ssize_t writePower(struct bt_conn *conn,
 static ssize_t readPower(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			   void *buf, uint16_t len, uint16_t offset)
 {
-	uint8_t power = 0; //TODO remove readPower not needed
+	uint8_t power = 0;
 
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, &power,
 				 sizeof(power));
@@ -260,8 +272,6 @@ static ssize_t readString(struct bt_conn *conn,
                              description, strlen(description));
 }
 
-
-
 //advertising struct
 static const struct bt_data ad[] = {
 	//general advertisment with bluetooth "low energy"
@@ -307,12 +317,20 @@ BT_GATT_SERVICE_DEFINE(custom_srv,
     BT_GATT_CHARACTERISTIC(&custom_string_uuid.uuid,
                            BT_GATT_CHRC_READ,
                            BT_GATT_PERM_READ,
-                           readString, NULL, "IMirror"),
+                           readString, NULL, CUSTOM_STRING),
 	BT_GATT_CHARACTERISTIC(&power_mode_uuid.uuid,
 			       BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_READ | BT_GATT_PERM_WRITE,
 			       readPower, writePower, NULL), 
 );
+
+/**
+ * @brief bluetooth shutoff timer expiry callback
+ */
+void btOffTimerExpired(struct k_timer *timer_id) {
+    k_work_submit(&bt_shutdown_work);
+}
+
 
 /**
  * @brief Callback when BLE connection is established
@@ -327,11 +345,14 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		setMode(MODE_BLUETOOTH_CONNECTED);
 	}
 	redPwmOff();
+	//restart disconnect timeout
+    k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
 }
 
 
 
-struct k_work adv_work;
+struct k_work bt_adv_work;
+struct k_work bt_shutdown_work;
 
 /**
  * @brief Callback when BLE connection is lost
@@ -343,7 +364,14 @@ void restart_adv_handler(struct k_work *work)
 	k_sleep(K_MSEC(10)); 
 	btStartAdvertising();
     LOG_DBG("Advertising restarted \n");
-    
+}
+
+/**
+ * @brief Callback to fully shutoff bluetooth
+ */
+void btShutdownCallback(struct k_work *work)
+{
+	btShutdown();
 }
 
 /**
@@ -354,7 +382,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	LOG_DBG("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
 	// schedue item to start advertising again
 	if(shouldBleBeOn){
-		k_work_submit(&adv_work);
+		k_work_submit(&bt_adv_work);
 		setMode(MODE_BLUETOOTH_DISCONNECTED);
 	}
 }
@@ -377,6 +405,7 @@ static void btReady(int err){
 }
 
 
+
 /**
  * @brief Initialize Bluetooth stack
  *
@@ -387,6 +416,9 @@ int btInit(void){
 	int err;
 	err = bt_enable(btReady); 
     //err = bt_enable(NULL); //make NULL to block until ready
+
+	//shutoff bluetooth after BT_OFF_TIMER_MINS
+    k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
 	if (err) {
 		LOG_DBG("Bluetooth init failed (err %d)\n", err);
 		return err;
@@ -443,7 +475,7 @@ int btStopAdvertising(void){
  */
 int btShutdown(void){
 	shouldBleBeOn = false;
-	k_work_cancel(&adv_work);
+	k_work_cancel(&bt_adv_work);
 	btStopAdvertising();
 	int ret = bt_disable();
     if (ret) {
@@ -452,3 +484,5 @@ int btShutdown(void){
     }
 	return OK;
 }
+
+K_TIMER_DEFINE(btOffTimer, btOffTimerExpired, NULL);
