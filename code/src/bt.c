@@ -181,7 +181,7 @@ static ssize_t writePower(struct bt_conn *conn,
 			ledStripOn();
 			break;
 		case 3:
-			k_work_submit(&shutoff_work); //need to call a flag because cant exit bluetooth until this ends
+			k_work_submit(&shutoffWork); //need to call a flag because cant exit bluetooth until this ends
 			break;
 		default:
 			LOG_ERR("error unspecified power mode: %d\n", data[0]);

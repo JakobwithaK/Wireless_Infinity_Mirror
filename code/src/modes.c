@@ -11,6 +11,7 @@
 #include <zephyr/random/random.h>
 #include <math.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/bluetooth/services/bas.h>
 
 #include "modes.h"
 #include "config.h"
@@ -95,6 +96,9 @@ static void modeInit(uint8_t mode){
             animationState.data.volumeDisplay.rms_accumulator = 0;
             animationState.data.volumeDisplay.sample_count = 0;
             micOn();
+            break;
+        case MODE_BATT_DISPLAY:
+            animationState.moveInterval = 5;
             break;
         case MODE_BLUETOOTH_CONNECTED:
             animationState.moveInterval = 5;
@@ -402,6 +406,39 @@ static void modeVolumeDisplay(struct VolumeDisplay *state) {
     state->frameCount++;
 }
 
+/**
+ * @brief Display battery level: slowly dim then turn off each LED according to battery percentage
+ *
+ * @param state pointer to struct containing static variables
+ */
+static void modeBattDisplay(struct BattDisplay *state) {
+
+    if (state->frameCount % animationState.moveInterval == 0){
+        //use bt_bas since pm_thread already sets the battery level
+        uint16_t scaledBatt = (uint16_t)(bt_bas_get_battery_level() * STRIP_NUM_PIXELS);
+        uint8_t fullLeds = scaledBatt / 100;
+        uint8_t remainder = scaledBatt % 100;
+        uint8_t temp = (remainder * 255) / 100;
+        uint8_t brightness = (temp * temp) >> 8; //make lower values last longer
+
+        for (int i = 0; i < STRIP_NUM_PIXELS; i++) {   
+            if (i < fullLeds){
+                //set to max brightness
+                HSVToRGB(nvsSettings.defaultColor, 255, 255, &pixels[i]); 
+            }
+            else if (i == fullLeds){
+                //dim
+                HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]); 
+            }
+            else{
+                //off
+                HSVToRGB(nvsSettings.defaultColor, 255, 0, &pixels[i]); 
+            }
+        }
+        updateStrip(pixels);
+    }
+    state->frameCount++;
+}
 
 /**
  * @brief Bluetooth Connected animation
@@ -602,6 +639,9 @@ void modeThread(void){
                 break;
             case MODE_VOLUME_DISPLAY:
                 modeVolumeDisplay(&animationState.data.volumeDisplay);
+                break;
+            case MODE_BATT_DISPLAY:
+                modeBattDisplay(&animationState.data.battDisplay);
                 break;
             case MODE_BLUETOOTH_CONNECTED:
                 modeBluetoothConnected(&animationState.data.bluetoothConnected);

@@ -28,7 +28,9 @@ typedef enum{
     MODE_SPINNING_MARQUEE,
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
+    MODE_BATT_DISPLAY,
     MODE_VOLUME_DISPLAY,
+    
     
     NUM_USER_MODES,
     MODE_BLUETOOTH_CONNECTED = NUM_USER_MODES,
@@ -101,6 +103,10 @@ struct VolumeDisplay{
     uint16_t sample_count;
 };
 
+struct BattDisplay{
+    uint8_t frameCount;
+};
+
 struct AnimationState {
     uint8_t currMode; 
     uint8_t previousMode;     
@@ -122,6 +128,7 @@ struct AnimationState {
         struct BluetoothConnected bluetoothConnected;
         struct BluetoothDisconnected bluetoothDisconnected;
         struct VolumeDisplay volumeDisplay;
+        struct BattDisplay battDisplay;
     } data;
 };
 

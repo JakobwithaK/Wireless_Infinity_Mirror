@@ -21,8 +21,8 @@
 
 LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 K_SEM_DEFINE(pmThreadSem, 0, 1);
-struct k_work shutoff_work;
-
+struct k_work shutoffWork;
+struct k_timer powerOffTimer;
 
 /**
  * @brief put everything in the lowest power mode possible

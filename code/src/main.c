@@ -65,7 +65,7 @@ int main(void){
 	//setup callbacks for work
 	k_work_init(&btAdvertWork, restartAdvertCallback);
 	k_work_init(&btShutdownWork, btShutdownCallback);
-	k_work_init(&shutoff_work, fullShutOffWork);
+	k_work_init(&shutoffWork, fullShutOffWork);
 	k_work_init(&incrementModeWork, incrementMode);
 
 	// Start the mode thread and pm thread now that we are ready
