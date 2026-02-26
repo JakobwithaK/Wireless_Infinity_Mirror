@@ -62,6 +62,10 @@ static void readNVSSettings(struct user_settings *data) {
             LOG_DBG("%02X ", byte_ptr[i]);
         }
     }
+    else{
+        LOG_ERR("Settings load failed\n");
+    }
+    
 }
 
 /**

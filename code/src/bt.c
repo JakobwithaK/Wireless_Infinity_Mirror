@@ -24,7 +24,7 @@ LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 #define BT_COLOR_CONFIG_SIZE 4
 #define BT_MODE_SIZE 1
-#define BT_SETTINGS_SIZE 10
+#define BT_SETTINGS_SIZE 14
 #define BT_OFF_TIMER_MINS 5
 #define RED_LED_PERIOD_MS 1000
 
@@ -212,7 +212,7 @@ static ssize_t writeSettings(struct bt_conn *conn,
 				     uint8_t flags)
 {
 	const uint8_t *data = buf;
-
+	
 	if (!(flags & BT_GATT_WRITE_FLAG_CMD)) {
 		/* Write Request received. Reject it since this Characteristic
 		 * only accepts Write Without Response.
@@ -234,17 +234,22 @@ static ssize_t writeSettings(struct bt_conn *conn,
 	LOG_DBG("setting 7: %d\n", data[7]);
 	LOG_DBG("setting 8: %d\n", data[8]);
 	LOG_DBG("setting 9: %d\n", data[9]);
+	LOG_DBG("setting 10: %d\n", data[10]);
+	LOG_DBG("setting 11: %d\n", data[11]);
+	LOG_DBG("setting 12: %d\n", data[12]);
+	LOG_DBG("setting 13: %d\n", data[13]);
 
-	nvsSettings.autoOff0 = data[0];
-	nvsSettings.autoOn0 = data[1];
-	nvsSettings.autoOff1 = data[2];
-	nvsSettings.autoOn1 = data[3];
-	nvsSettings.audioSense = data[4];
-	nvsSettings.defaultMode = data[5];
-	nvsSettings.defaultColor = data[6];
-	nvsSettings.defaultBrightness = data[7];
-	nvsSettings.enBrighterBright = data[8];
-	nvsSettings.enWakeFromSound = data[9];
+
+	nvsSettings.autoOff0 = ((uint16_t)data[0] << 8) | data[1];
+	nvsSettings.autoOn0 = ((uint16_t)data[2] << 8) | data[3];
+	nvsSettings.autoOff1 = ((uint16_t)data[4] << 8) | data[5];
+	nvsSettings.autoOn1 = ((uint16_t)data[6] << 8) | data[7];
+	nvsSettings.audioSense = data[8];
+	nvsSettings.defaultMode = data[9];
+	nvsSettings.defaultColor = data[10];
+	nvsSettings.defaultBrightness = data[11];
+	nvsSettings.enBrighterBright = data[12];
+	nvsSettings.enWakeFromSound = data[13];
 
 	// Write the populated struct to NVS
 	writeNVSSettings(&nvsSettings);
@@ -260,7 +265,7 @@ static ssize_t readSettings(struct bt_conn *conn, const struct bt_gatt_attr *att
 {
 	
 	return bt_gatt_attr_read(conn, attr, buf, len, offset, &nvsSettings,
-				 sizeof(nvsSettings));
+				 sizeof(nvsSettings)); 
 }
 
 /**

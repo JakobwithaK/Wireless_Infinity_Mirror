@@ -11,10 +11,10 @@
 extern struct user_settings nvsSettings;
 
 struct user_settings {
-    uint8_t autoOff0;  //minutes
-    uint8_t autoOn0; //minutes
-    uint8_t autoOff1; //minutes
-    uint8_t autoOn1; //minutes
+    uint16_t autoOff0;  //minutes
+    uint16_t autoOn0; //minutes
+    uint16_t autoOff1; //minutes
+    uint16_t autoOn1; //minutes
     uint8_t audioSense;
     uint8_t defaultMode;
     uint8_t defaultColor;
