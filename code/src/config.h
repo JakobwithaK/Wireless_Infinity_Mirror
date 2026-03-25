@@ -9,6 +9,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
+#include "led_strip.h"
 
 #define CUSTOM_STRING "Infinity Mirror"
 
@@ -28,6 +29,8 @@ typedef enum{
     MODE_SPINNING_MARQUEE,
     MODE_BUG_RANDOM,
     MODE_COLOR_CRASH,
+    MODE_RAIN_DROP,
+    MODE_LAVA_LAMP,
     MODE_BATT_DISPLAY,
     MODE_VOLUME_DISPLAY,
     
@@ -72,7 +75,6 @@ struct SpinningMarquee{
 };
 
 struct BugRandom{
-    uint8_t head;
     uint8_t frameCount;
     uint8_t fadeVal;
 };
@@ -107,6 +109,19 @@ struct BattDisplay{
     uint8_t frameCount;
 };
 
+struct LavaLamp{
+    uint8_t frameCount;
+    uint8_t brightness[STRIP_NUM_PIXELS];
+    uint8_t delta[STRIP_NUM_PIXELS];
+};
+
+struct RainDrop{
+    uint8_t frameCount;
+    uint8_t step;
+    uint8_t side;
+    uint8_t fadeVal;
+};
+
 struct AnimationState {
     uint8_t currMode; 
     uint8_t previousMode;     
@@ -129,6 +144,8 @@ struct AnimationState {
         struct BluetoothDisconnected bluetoothDisconnected;
         struct VolumeDisplay volumeDisplay;
         struct BattDisplay battDisplay;
+        struct LavaLamp lavaLamp;
+        struct RainDrop rainDrop;
     } data;
 };
 

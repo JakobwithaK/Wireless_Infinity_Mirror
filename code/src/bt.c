@@ -91,7 +91,7 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
 	}
     LOG_DBG("main color set to HSV: %d, HSV2: %d, speed: %d, Brightness: %d\n", data[0], data[1], data[2], data[3]);
-    setMainColor(data[0], data[2], data[3]);
+    setMainColor(data[0], data[1], data[2], data[3]);
 
 	return len;
 }
@@ -425,7 +425,7 @@ int isBtReady(void){
 int btStartAdvertising(void){
 	//start advertising											// v area for second advertising array
     //int ret = bt_le_adv_start(BT_LE_ADV_CONN_NAME, ad, ARRAY_SIZE(ad), NULL, 0);
-	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x0640, 0x0C80, NULL); // 1 to 2 second advertising interval
+	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x01F4, 0x0640, NULL); // 500ms to 1000ms adv interval
     int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
 	if(ret) {
 		LOG_ERR("advertising failed to start (ret %d)\n", ret);

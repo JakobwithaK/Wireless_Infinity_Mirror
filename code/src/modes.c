@@ -100,6 +100,16 @@ static void modeInit(uint8_t mode){
         case MODE_BATT_DISPLAY:
             animationState.moveInterval = 5;
             break;
+        case MODE_LAVA_LAMP:
+            animationState.moveInterval = 5;
+            for(int i = 0; i < STRIP_NUM_PIXELS; i++){ //initialize to all on
+                pixels[i] = animationState.mainColor;
+            }
+            break;
+        case MODE_RAIN_DROP:
+            animationState.moveInterval = 5;
+            animationState.data.rainDrop.fadeVal = 240;
+            break;
         case MODE_BLUETOOTH_CONNECTED:
             animationState.moveInterval = 5;
             break;
@@ -189,31 +199,31 @@ static void modeRainbowComet(struct RainbowComet *state) {
  * @param state pointer to struct containing static variables
  */
 void modeRainbowSparkle(struct RainbowSparkle *state) {
-    
-    //TODO fix if brightness is < 20 this mode fucking explodes because of overflow
-    //also make actually sparkle
-    const uint8_t baseBrightness = animationState.brightness - 20;
-    const uint8_t midBrightness = animationState.brightness - 10;
-    
     uint8_t hue;
     uint8_t brightness;
     uint8_t randPercent;
 
+    if(animationState.brightness < 225){
+        brightness = animationState.brightness + 30;
+    }
+    else{
+        animationState.brightness = 225;
+        brightness = animationState.brightness + 30;
+    }
+    
+
+
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
         hue = perfectRainbowHue(i);
-        brightness = baseBrightness;
-
+        
         // Apply random brightness variation
         if (state->frameCount % animationState.moveInterval == 0) {
             randPercent = sys_rand32_get() % 100;
 
-            if (randPercent > 95) {
-                brightness = animationState.brightness;  // Bright sparkle
-            } else if (randPercent > 80) {
-                brightness = midBrightness;  // Mid-level twinkle
-            }
+            if (randPercent < 95) { //95% chance to not sparkle
+                brightness = animationState.brightness; 
+            } 
         }
-        // set pixel
         HSVToRGB(hue, 255, brightness, &pixels[i]);
     }
 
@@ -441,6 +451,90 @@ static void modeBattDisplay(struct BattDisplay *state) {
 }
 
 /**
+ * @brief Random led fades, then lights back up. Opposite of bug random
+ *
+ * @param mainColor   The RGB color to apply to the randomly chosen LED.
+ * @param state pointer to struct containing static variables
+ */
+void modeLavaLamp(struct led_rgb mainColor, struct LavaLamp *state) {        
+    
+   for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        if (state->delta[i] != 0) {
+            state->brightness[i] += state->delta[i];
+
+            if (state->brightness[i] <= 2) { //minimum
+                state->delta[i] = 1; 
+            }
+
+            // If it hits the ceiling (full brightness), stop 
+            if (state->brightness[i] >= 255) {
+                state->brightness[i] = 255;
+                state->delta[i] = 0;
+            }
+        }
+
+        // Apply the color with current brightness
+        pixels[i].r = (mainColor.r * state->brightness[i]) >> 8;
+        pixels[i].g = (mainColor.g * state->brightness[i]) >> 8;
+        pixels[i].b = (mainColor.b * state->brightness[i]) >> 8;
+    }
+
+    if (state->frameCount % animationState.moveInterval == 0) {
+        uint8_t led = sys_rand32_get() % STRIP_NUM_PIXELS;
+        
+        if (state->delta[led] == 0) {
+            state->delta[led] = -2; 
+        }
+    }
+
+    updateStrip(pixels);
+    state->frameCount++;
+}
+
+/**
+ * @brief rain drops slide from top to bottmom
+ *
+ * @param mainColor   The RGB color to apply to the randomly chosen LED.
+ * @param state pointer to struct containing static variables
+ */
+void modeRainDrop(struct led_rgb mainColor, struct RainDrop *state) {
+
+    // Fade all pixels
+    fadePixels(state->fadeVal, pixels);
+    
+    if (state->frameCount % animationState.moveInterval == 0) {
+        if (state->step == 255) {
+            state->step = 0;                  
+            state->side = sys_rand32_get() % 4; // 0 = Left, 1 = Right, 2+ = nothing
+        }
+        else {
+            // Define the two possible paths down the circle
+            const uint8_t leftPath[]  = {3, 4, 5, 6};
+            const uint8_t rightPath[] = {3, 2, 1, 0};
+            
+            if(state->side == 0){
+                pixels[leftPath[state->step]] = mainColor;
+            }
+            else if (state->side == 1){
+                pixels[rightPath[state->step]] = mainColor;
+            }
+            
+            
+
+            // Move the drop based on your moveInterval
+        
+            state->step++;
+            if (state->step >= 4) {
+                state->step = 255; // Reset to Idle
+            }
+        }
+    }
+
+    updateStrip(pixels);
+    state->frameCount++;
+}
+
+/**
  * @brief Bluetooth Connected animation
  * 
  * @param state pointer to struct containing static variables
@@ -634,7 +728,6 @@ void modeThread(void){
                 modeBugRandom(animationState.mainColor, &animationState.data.bugRandom);
                 break;
             case MODE_COLOR_CRASH:
-                
                 modeColorCrash(animationState.mainColor, animationState.secondaryColor, &animationState.data.colorCrash);
                 break;
             case MODE_VOLUME_DISPLAY:
@@ -642,6 +735,12 @@ void modeThread(void){
                 break;
             case MODE_BATT_DISPLAY:
                 modeBattDisplay(&animationState.data.battDisplay);
+                break;
+            case MODE_LAVA_LAMP:
+                modeLavaLamp(animationState.mainColor, &animationState.data.lavaLamp);
+                break;
+            case MODE_RAIN_DROP:
+                modeRainDrop(animationState.mainColor, &animationState.data.rainDrop);
                 break;
             case MODE_BLUETOOTH_CONNECTED:
                 modeBluetoothConnected(&animationState.data.bluetoothConnected);
@@ -692,7 +791,7 @@ void modeTimerExpired(struct k_timer *timer_id) {
  * @param speed (0-255), where 255 is fastest and 0 is slowest
  */
 void setSpeed(uint8_t speed){
-    animationState.moveInterval = 1 + ((255 - speed) >> 3);
+    animationState.moveInterval = 1 + ((255 - speed) >> 4);
     LOG_DBG("move Intvl: %d\n", animationState.moveInterval);
     animationState.speed = speed;
 }
@@ -714,8 +813,9 @@ uint8_t getSpeed(void) {
  * @param speed (0-255)
  * @param brightness (0-255)
  */
-void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){ 
+void setMainColor(uint8_t hsv, uint8_t hsv2, uint8_t speed, uint8_t brightness){ 
     HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
+    HSVToRGB(hsv2, 255, brightness, &animationState.secondaryColor);
     if(nvsSettings.enBrighterBright){
         animationState.brightness = brightness;
     }
@@ -723,6 +823,8 @@ void setMainColor(uint8_t hsv, uint8_t speed, uint8_t brightness){
         animationState.brightness = (brightness >> 2);
     }
     setSpeed(speed);
+        
+
 }
 
 /**

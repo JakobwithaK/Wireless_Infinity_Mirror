@@ -90,6 +90,7 @@ int ledStripInit(void)
         pixels[i].b = (uint8_t)((pixels[i].b * fadeVal) >> 8);
     }
 }
+//TOOD (uint16_t)
 
 /**
  * @brief update led strip with values in the pixels[] array
