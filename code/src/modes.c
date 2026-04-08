@@ -404,7 +404,7 @@ static void modeVolumeDisplay(struct VolumeDisplay *state) {
         brightness = (uint8_t)state->rms_accumulator;
 
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {   
-            HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]); 
+            HSVToRGB(animationState.hsv, 255, brightness, &pixels[i]); 
         }
 
         //if(wasClapDetected()){
@@ -434,15 +434,15 @@ static void modeBattDisplay(struct BattDisplay *state) {
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {   
             if (i < fullLeds){
                 //set to max brightness
-                HSVToRGB(nvsSettings.defaultColor, 255, 255, &pixels[i]); 
+                HSVToRGB(animationState.hsv, 255, 255, &pixels[i]); 
             }
             else if (i == fullLeds){
                 //dim
-                HSVToRGB(nvsSettings.defaultColor, 255, brightness, &pixels[i]); 
+                HSVToRGB(animationState.hsv, 255, brightness, &pixels[i]); 
             }
             else{
                 //off
-                HSVToRGB(nvsSettings.defaultColor, 255, 0, &pixels[i]); 
+                HSVToRGB(animationState.hsv, 255, 0, &pixels[i]); 
             }
         }
         updateStrip(pixels);
@@ -686,6 +686,7 @@ void modeThread(void){
     //set default settings from non volatile storage
     animationState.currMode = nvsSettings.defaultMode;  
     HSVToRGB(nvsSettings.defaultColor, 255, nvsSettings.defaultBrightness, &animationState.mainColor);
+    animationState.hsv = nvsSettings.defaultColor;
     if(nvsSettings.enBrighterBright){
         animationState.brightness = nvsSettings.defaultBrightness;
     }else{
@@ -816,6 +817,7 @@ uint8_t getSpeed(void) {
 void setMainColor(uint8_t hsv, uint8_t hsv2, uint8_t speed, uint8_t brightness){ 
     HSVToRGB(hsv, 255, brightness, &animationState.mainColor);
     HSVToRGB(hsv2, 255, brightness, &animationState.secondaryColor);
+    animationState.hsv = hsv;
     if(nvsSettings.enBrighterBright){
         animationState.brightness = brightness;
     }

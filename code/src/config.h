@@ -128,6 +128,7 @@ struct AnimationState {
     uint8_t moveInterval;
     uint8_t brightness;
     uint8_t speed;
+    uint8_t hsv;
     struct led_rgb mainColor; 
     struct led_rgb secondaryColor; 
     
