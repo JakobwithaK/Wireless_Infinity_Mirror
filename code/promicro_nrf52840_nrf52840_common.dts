@@ -1,0 +1,187 @@
+/*
+ * Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+ * Copyright (c) 2018-2023 Nordic Semiconductor ASA
+ * Copyright (c) 2017 Linaro Limited
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include "promicro_nrf52840-pinctrl.dtsi"
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+#include <zephyr/dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+/ {
+	model = "Pro Micro nRF52840";
+	compatible = "others,promicro-nrf52840";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,ieee802154 = &ieee802154;
+		zephyr,bt-hci = &bt_hci_controller;
+	};
+
+	zephyr,user {
+		io-channels = <&adc 0>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 {
+			gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
+			label = "Red LED";
+		};
+	};
+
+	pwmleds {
+		compatible = "pwm-leds";
+		red_pwm_led: led_pwm_0 {
+			pwms = <&pwm0 0 PWM_MSEC(20) PWM_POLARITY_INVERTED>;
+			label = "Red PWM LED";
+		};
+	};
+
+	gpio_ctrl {
+		compatible = "gpio-keys"; 
+		ext_vcc: ext_vcc_0 {
+			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+			label = "External VCC control. GND to turn off";
+		};
+		mic_power: mic_power_0 {
+			gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>;
+			label = "VCC for microphone";
+		};
+	};
+
+	aliases {
+		led0 = &led0;
+		pwm-led0 = &red_pwm_led;
+		red-pwm-led = &red_pwm_led;
+		bootloader-led0 = &led0;
+		mcuboot-led0 = &led0;
+		spi = &spi2;
+		watchdog0 = &wdt0;
+		led-strip = &led_strip;
+		i2s = &i2s0;
+		ext-vcc = &ext_vcc;
+		mic-pwr = &mic_power;
+	};
+};
+
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* VDDH internal channel configuration */
+
+	//channel 0
+	channel@0 {
+		reg = <0>;
+		zephyr,input-positive = <NRF_SAADC_VDDHDIV5>;
+		zephyr,gain = "ADC_GAIN_1_6"; // gain of 1/6
+		zephyr,reference = "ADC_REF_INTERNAL"; /* 0.6V internal ref*/
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+};
+
+&gpiote {
+	status = "okay";
+};
+
+&uicr {
+	nfct-pins-as-gpios;
+	gpio-as-nreset;
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+&pdm0 {
+    status = "okay";
+    pinctrl-0 = <&pdm0_default>;
+    pinctrl-1 = <&pdm0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-source = "PCLK32M";
+};
+
+&uart0 {
+	compatible = "nordic,nrf-uarte";
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-1 = <&uart0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&i2c0 {
+	compatible = "nordic,nrf-twi";
+	status = "okay";
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-1 = <&i2c0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&i2c1 {
+	compatible = "nordic,nrf-twi";
+	status = "okay";
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-1 = <&i2c1_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+ &pwm0 {
+	status = "disabled";
+	//status = "okay";
+	pinctrl-0 = <&pwm0_default>;
+	pinctrl-1 = <&pwm0_sleep>;
+	pinctrl-names = "default", "sleep";
+}; 
+
+
+&i2s0 {
+	status = "okay";
+	pinctrl-0 = <&i2s_default>;
+	pinctrl-1 = <&i2s_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	led_strip: ws2812b@0 {
+		compatible = "worldsemi,ws2812-i2s";
+		reg = <0>;
+		//label = "WS2812B LED Strip";
+		chain-length = <7>;
+		color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+	};
+};
+
+&spi2 {
+	compatible = "nordic,nrf-spi";
+	status = "okay";
+	pinctrl-0 = <&spi2_default>;
+	pinctrl-1 = <&spi2_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&ieee802154 {
+	status = "okay";
+};
+
+zephyr_udc0: &usbd {
+	status = "okay";
+};
+
+&bt_hci_controller {
+	status = "okay";
+};
+#include <../boards/common/usb/cdc_acm_serial.dtsi>

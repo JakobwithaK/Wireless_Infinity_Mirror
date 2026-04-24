@@ -1,0 +1,14 @@
+Part Number,Desciption,Price,Notes
+nrf52840 Pro Micro,Main PCB,3,
+mp34dt01,Microphone,3,
+SS12D00,Switch,0.1,
+JST Connector cable,Connector for battery,0.5,Make sure connector matches battery
+Lipo Battery,1000mAh lithium battery Pouch with protection,2,2.76 x 1.57 x 1.18 inches. Can’t be much taller
+3 inch mirror,,0.5,
+3 inch acrylic disk,,0.5,
+1 way mirror film,,0.5,roll can be used for multiple
+ws2812b Led Strip,30 per meter,1,cut strip into 7 LEDs per infinity mirror
+wire,,0.5,used to connect components
+PLA,,0.5,for 3d printing case
+,,,
+Total,,11.6,

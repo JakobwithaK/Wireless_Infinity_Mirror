@@ -1,0 +1,7 @@
+nrf52840 pro micro schematic and layout remade:
+https://github.com/sasodoma/nrf52840-promicro/blob/main/schematic.png
+
+nice docs. check alternative section specifically for issues with certain boards:
+https://github.com/joric/nrfmicro/wiki
+
+
