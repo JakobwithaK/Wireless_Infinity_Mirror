@@ -25,7 +25,7 @@ A small, battery powered infinity mirror built around the nrf52840 microcontroll
 | **Extras** | wires to connect modules, (optional) jst battery connector |
 
 ## Software
-Built on Zephyr RTOS. Custom device tree edits were used to integrate the WS2812B LED strip and PDM microphone. The firmware utilizes Bluetooth Low Energy (BLE) with custom GATT services for mobile communication, Non-Volatile Storage (NVS) to save user preferences, and multiple power management functions to reduce power consumption. The device auto shuts off below 3.1V battery charge to protect the battery.
+Built on Zephyr RTOS version 4.4. Custom device tree edits were used to integrate the WS2812B LED strip and PDM microphone. The firmware utilizes Bluetooth Low Energy (BLE) with custom GATT services for mobile communication, Non-Volatile Storage (NVS) to save user preferences, and multiple power management functions to reduce power consumption. The device auto shuts off below 3.1V battery charge to protect the battery.
 
 MIT App Inventor App
 MIT app inventor allowed me to quickly create and android app to connect and control various functions of the Infinity Mirror.
