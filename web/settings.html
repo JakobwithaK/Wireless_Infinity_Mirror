@@ -125,7 +125,7 @@
 <body>
 <main>
   <h1>Infinity Mirror Settings</h1>
-  <p class="sub">Plug the infinity mirror into this computer with a USB cable, then connect.</p>
+  <p class="sub">Make sure the infinity mirror is turned on, then plug it into this computer with a USB cable and connect.</p>
 
   <section id="unsupported">
     <h2>This browser can't talk to USB devices</h2>
@@ -143,29 +143,9 @@
   <form id="settings" autocomplete="off">
     <fieldset id="fields" disabled>
       <section>
-        <h2>Timers</h2>
+        <h2>Display Settings</h2>
         <div class="row">
-          <label for="autoOff0">Power off after<span class="hint">Minutes, 0 = never</span></label>
-          <input id="autoOff0" type="number" min="0" max="65535" step="1" data-bits="16">
-        </div>
-        <div class="row">
-          <label for="autoOff1">Change mode every<span class="hint">Minutes, 0 = never</span></label>
-          <input id="autoOff1" type="number" min="0" max="65535" step="1" data-bits="16">
-        </div>
-        <div class="row">
-          <label for="autoOn0">Auto on 0<span class="hint">Minutes (not implemented yet)</span></label>
-          <input id="autoOn0" type="number" min="0" max="65535" step="1" data-bits="16">
-        </div>
-        <div class="row">
-          <label for="autoOn1">Auto on 1<span class="hint">Minutes (not implemented yet)</span></label>
-          <input id="autoOn1" type="number" min="0" max="65535" step="1" data-bits="16">
-        </div>
-      </section>
-
-      <section>
-        <h2>Startup look</h2>
-        <div class="row">
-          <label for="defaultMode">Start mode</label>
+          <label for="defaultMode">Default Mode</label>
           <select id="defaultMode">
             <option value="0">Rainbow fade</option>
             <option value="1">Smooth comet</option>
@@ -182,20 +162,40 @@
           </select>
         </div>
         <div class="row color-row">
-          <label for="defaultColor">Start color<span class="hint">Drag the bar, or type a hue 0–255</span></label>
+          <label for="defaultColor">Default Color<span class="hint">Drag the bar, or type a hue 0–255</span></label>
           <div class="hue">
             <span class="swatch" id="swatch"></span>
             <input id="defaultColor" type="number" min="0" max="255" step="1" data-bits="8">
           </div>
-          <input id="hueBar" class="hue-bar" type="range" min="0" max="255" step="1" value="0" aria-label="Start color">
+          <input id="hueBar" class="hue-bar" type="range" min="0" max="255" step="1" value="0" aria-label="Default Color">
         </div>
         <div class="row">
-          <label for="defaultBrightness">Start brightness<span class="hint">0–255</span></label>
+          <label for="defaultBrightness">Default Brightness<span class="hint">0–255</span></label>
           <input id="defaultBrightness" type="number" min="0" max="255" step="1" data-bits="8">
         </div>
         <div class="row">
           <label for="enBrighterBright">Allow full brightness<span class="hint">Full brightness increases power consumption</span></label>
           <input id="enBrighterBright" type="checkbox">
+        </div>
+      </section>
+
+      <section>
+        <h2>Timers</h2>
+        <div class="row">
+          <label for="autoOff0">Power off after<span class="hint">Minutes, 0 = never</span></label>
+          <input id="autoOff0" type="number" min="0" max="65535" step="1" data-bits="16">
+        </div>
+        <div class="row">
+          <label for="autoOff1">Change mode every<span class="hint">Minutes, 0 = never</span></label>
+          <input id="autoOff1" type="number" min="0" max="65535" step="1" data-bits="16">
+        </div>
+        <div class="row">
+          <label for="autoOn0">Auto on 0<span class="hint">Minutes (not implemented yet)</span></label>
+          <input id="autoOn0" type="number" min="0" max="65535" step="1" data-bits="16">
+        </div>
+        <div class="row">
+          <label for="autoOn1">Auto on 1<span class="hint">Minutes (not implemented yet)</span></label>
+          <input id="autoOn1" type="number" min="0" max="65535" step="1" data-bits="16">
         </div>
       </section>
 
