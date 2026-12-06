@@ -388,8 +388,8 @@ static void modeVolumeDisplay(struct VolumeDisplay *state) {
         }
 
         
-        // use brightness as a scale for sensitivity. default to 16 brightness
-        scaled = (amp * animationState.brightness) >> 10;
+        // scale by the mic sensitivity setting (0-255). Full brightness is reached at amp = 261120 / audioSense
+        scaled = (amp * nvsSettings.audioSense) >> 10;
         if (scaled > 255) scaled = 255;
         rawScaled = (uint8_t)scaled;
 
