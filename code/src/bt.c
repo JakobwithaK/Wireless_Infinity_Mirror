@@ -24,6 +24,7 @@ LOG_MODULE_DECLARE(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
 #define BT_COLOR_CONFIG_SIZE 4
 #define BT_MODE_SIZE 1
+#define BT_POWER_SIZE 1
 #define BT_SETTINGS_SIZE 14
 #define BT_OFF_TIMER_MINS 5
 #define RED_LED_PERIOD_MS 1000
@@ -35,11 +36,30 @@ static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 
 static struct k_timer blinkTimer;
 struct k_timer btOffTimer;
-struct k_work btAdvertWork;
+static struct k_work btAdvertWork;
 struct k_work btShutdownWork;
 
-static volatile bool bleReady = false;
 static volatile bool shouldBleBeOn = true;
+
+/**
+ * @brief Check that GATTT params are correct
+ *
+ * @param len number of bytes
+ * @param offset write offset
+ * @param expected size the characteristic
+ *
+ * @return 0 if the write is valid, otherwise a BT_GATT_ERR() code to return
+ */
+static ssize_t checkWriteLen(uint16_t len, uint16_t offset, uint16_t expected)
+{
+	if (offset != 0) {
+		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	}
+	if (len != expected) {
+		return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+	}
+	return 0;
+}
 
 /**
  * @brief callback to toggle LED
@@ -87,8 +107,9 @@ static ssize_t writeColor(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_COLOR_CONFIG_SIZE) {
-		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	ssize_t lenErr = checkWriteLen(len, offset, BT_COLOR_CONFIG_SIZE);
+	if (lenErr) {
+		return lenErr;
 	}
     LOG_DBG("main color set to HSV: %d, HSV2: %d, speed: %d, Brightness: %d\n", data[0], data[1], data[2], data[3]);
     setMainColor(data[0], data[1], data[2], data[3]);
@@ -128,8 +149,9 @@ static ssize_t writeMode(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_MODE_SIZE) {
-		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	ssize_t lenErr = checkWriteLen(len, offset, BT_MODE_SIZE);
+	if (lenErr) {
+		return lenErr;
 	}
 
     LOG_DBG("set mode to : %d\n", data[0]);
@@ -168,8 +190,9 @@ static ssize_t writePower(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > 1) {
-		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	ssize_t lenErr = checkWriteLen(len, offset, BT_POWER_SIZE);
+	if (lenErr) {
+		return lenErr;
 	}
 
     LOG_DBG("set power mode to : %d\n", data[0]);
@@ -220,8 +243,9 @@ static ssize_t writeSettings(struct bt_conn *conn,
 		return BT_GATT_ERR(BT_ATT_ERR_WRITE_REQ_REJECTED);
 	}
 
-	if (offset + len > BT_SETTINGS_SIZE) {
-		return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
+	ssize_t lenErr = checkWriteLen(len, offset, BT_SETTINGS_SIZE);
+	if (lenErr) {
+		return lenErr;
 	}
 
     LOG_DBG("setting 0: %d\n", data[0]);
@@ -292,6 +316,10 @@ static const struct bt_data ad[] = {
 	BT_DATA_BYTES(BT_DATA_UUID128_ALL, BT_UUID_CUSTOM_SERVICE_VAL)
 };
 
+static const struct bt_data sd[] = {
+	BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1),
+};
+
 
 static const struct bt_uuid_128 color_write_cmd_uuid = BT_UUID_INIT_128(
 	BT_UUID_128_ENCODE(0xb4e1ba01,0x7c45,0x422c,0x8060,0x48b6f1640c6a));
@@ -342,10 +370,30 @@ static void btOffTimerExpired(struct k_timer *timer_id) {
 
 
 /**
+ * @brief Start Bluetooth LE advertising
+ *
+ * @return ERROR or OK
+ */
+static int btStartAdvertising(void){
+	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_SCANNABLE,
+		BT_GAP_MS_TO_ADV_INTERVAL(500), BT_GAP_MS_TO_ADV_INTERVAL(1000), NULL);
+	int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
+	if (ret == -EALREADY) {
+		return OK;
+	}
+	if(ret) {
+		LOG_ERR("advertising failed to start (ret %d)\n", ret);
+		return ERROR;
+	}
+	redPwmOn();
+	return OK;
+}
+
+/**
  * @brief Callback when BLE connection is established
  */
 static void connected(struct bt_conn *conn, uint8_t err)
-{	
+{
 	shouldBleBeOn = true;
 	if (err) {
 		LOG_ERR("Connection failed, err 0x%02x %s\n", err, bt_hci_err_to_str(err));
@@ -355,84 +403,56 @@ static void connected(struct bt_conn *conn, uint8_t err)
 	}
 	redPwmOff();
 	//restart disconnect timeout
-    k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
+	k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
 }
 
 /**
  * @brief Callback when BLE connection is lost
  */
 static void disconnected(struct bt_conn *conn, uint8_t reason)
-{	
+{
 	LOG_ERR("Disconnected, reason 0x%02x %s\n", reason, bt_hci_err_to_str(reason));
-	// schedue item to start advertising again
+	/* advertising is restarted from connectionRecycled() once the connection object is freed */
+	if(shouldBleBeOn){
+		setMode(MODE_BLUETOOTH_DISCONNECTED);
+	}
+}
+
+/**
+ * @brief Callback when a connection object has been returned to the pool
+ *
+ */
+static void connectionRecycled(void)
+{
 	if(shouldBleBeOn){
 		k_work_submit(&btAdvertWork);
-		setMode(MODE_BLUETOOTH_DISCONNECTED);
 	}
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
 	.connected = connected,
 	.disconnected = disconnected,
+	.recycled = connectionRecycled,
 };
 
 
 /**
- * @brief Callback when Bluetooth is ready
+ * @brief Callback when Bluetooth is ready. Starts advertising.
+ *
+ * @param err 0 on success, negative errno if bt_enable failed
  */
 static void btReady(int err){
 	if (err) {
-		LOG_ERR("Bluetooth en return (err %d)\n", err);
+		LOG_ERR("Bluetooth init failed (err %d)\n", err);
+		return;
 	}
 	LOG_DBG("Bluetooth ready\n");
-	bleReady=true;
-}
 
-/**
- * @brief Initialize Bluetooth stack
- *
- * @return ERROR or OK
- */
-int btInit(void){
-	LOG_DBG("Bluetooth init\n");
-	int err;
-	err = bt_enable(btReady); 
-    //err = bt_enable(NULL); //make NULL to block until ready
-
-	//shutoff bluetooth after BT_OFF_TIMER_MINS
-    k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
-	if (err) {
-		LOG_ERR("Bluetooth init failed (err %d)\n", err);
-		return err;
+	if (btStartAdvertising() != OK) {
+		LOG_ERR("bt advertising fail\n");
+		return;
 	}
-	return OK;
-}
-
-/**
- * @brief Check if Bluetooth is ready
- *
- * @return 1 if ready, 0 otherwise
- */
-int isBtReady(void){
-	return bleReady;
-}
-
-/**
- * @brief Start Bluetooth LE advertising
- *
- * @return ERROR or OK
- */
-int btStartAdvertising(void){
-	//start advertising											// v area for second advertising array
-    //int ret = bt_le_adv_start(BT_LE_ADV_CONN_NAME, ad, ARRAY_SIZE(ad), NULL, 0);
-	struct bt_le_adv_param adv_param = BT_LE_ADV_PARAM_INIT(BT_LE_ADV_OPT_CONN | BT_LE_ADV_OPT_USE_NAME, 0x01F4, 0x0640, NULL); // 500ms to 1000ms adv interval
-    int ret = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
-	if(ret) {
-		LOG_ERR("advertising failed to start (ret %d)\n", ret);
-		return ERROR;
-	}
-	redPwmOn();
-    return OK;
+	LOG_DBG("started advertising Bluetooth\n");
 }
 
 /**
@@ -469,23 +489,51 @@ int btShutdown(void){
 
 /**
  * @brief Callback when BLE connection is lost
+ *
+ * @param work unused
  */
-void restartAdvertCallback(struct k_work *work)
+static void restartAdvertCallback(struct k_work *work)
 {
-    k_sleep(K_MSEC(10)); 
-    bt_le_adv_stop();
-	k_sleep(K_MSEC(10)); 
-	btStartAdvertising();
-    LOG_DBG("Advertising restarted \n");
+	if (!shouldBleBeOn) {
+		return;
+	}
+	if (btStartAdvertising() == OK) {
+		LOG_DBG("Advertising restarted \n");
+	}
 }
 
 /**
  * @brief Callback to fully shutoff bluetooth
  */
-void btShutdownCallback(struct k_work *work)
+static void btShutdownCallback(struct k_work *work)
 {
 	btShutdown();
 }
 
+/**
+ * @brief Initialize Bluetooth stack. Advertising starts from btReady() once the stack is up.
+ *
+ * @return ERROR or OK
+ */
+int btInit(void){
+	LOG_DBG("Bluetooth init\n");
+	int err;
+	
+	//err = bt_enable(NULL); //make NULL to block until ready
+
+	/* init callbacks */
+	k_work_init(&btAdvertWork, restartAdvertCallback);
+	k_work_init(&btShutdownWork, btShutdownCallback);
+
+	err = bt_enable(btReady);
+
+	//shutoff bluetooth after BT_OFF_TIMER_MINS
+	k_timer_start(&btOffTimer, K_MINUTES(BT_OFF_TIMER_MINS), K_NO_WAIT);
+	if (err) {
+		LOG_ERR("Bluetooth init failed (err %d)\n", err);
+		return err;
+	}
+	return OK;
+}
 
 K_TIMER_DEFINE(btOffTimer, btOffTimerExpired, NULL);

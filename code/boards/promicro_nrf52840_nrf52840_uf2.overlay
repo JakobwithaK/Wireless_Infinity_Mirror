@@ -1,0 +1,130 @@
+/*
+ * Infinity Mirror additions to the stock Zephyr promicro_nrf52840 board.
+ *
+ * Zephyr applies this overlay automatically when building for
+ * promicro_nrf52840/nrf52840/uf2 (the file name must match the full board
+ * target), on top of the board's promicro_nrf52840_nrf52840_common.dts and
+ * promicro_nrf52840-pinctrl.dtsi.
+ * It holds exactly the edits that used to be made directly in those two files
+ * inside the Zephyr tree.
+ */
+
+#include <zephyr/dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/pinctrl/nrf-pinctrl.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+
+/ {
+	chosen {
+		zephyr,bt-hci = &bt_hci_controller;
+	};
+
+	/* Battery measurement on VDDH (see batt.c) */
+	zephyr,user {
+		io-channels = <&adc 0>;
+	};
+
+	gpio_ctrl {
+		compatible = "gpio-keys";
+		ext_vcc: ext_vcc_0 {
+			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+			label = "External VCC control. GND to turn off";
+		};
+		mic_power: mic_power_0 {
+			gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>;
+			label = "VCC for microphone";
+		};
+	};
+
+	aliases {
+		bootloader-led0 = &led0;
+		led-strip = &led_strip;
+		i2s = &i2s0;
+		ext-vcc = &ext_vcc;
+		mic-pwr = &mic_power;
+	};
+};
+
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* VDDH internal channel configuration */
+	channel@0 {
+		reg = <0>;
+		zephyr,input-positive = <NRF_SAADC_VDDHDIV5>;
+		zephyr,gain = "ADC_GAIN_1_6"; /* gain of 1/6 */
+		zephyr,reference = "ADC_REF_INTERNAL"; /* 0.6V internal ref */
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+};
+
+/* PDM microphone MP34DT01 (see mic.c) */
+&pdm0 {
+	status = "okay";
+	pinctrl-0 = <&pdm0_default>;
+	pinctrl-1 = <&pdm0_sleep>;
+	pinctrl-names = "default", "sleep";
+	clock-source = "PCLK32M";
+};
+
+/* Red LED is blinked with GPIO in bt.c, not PWM */
+&pwm0 {
+	status = "disabled";
+};
+
+/* WS2812B LED strip driven over I2S (see led_strip.c) */
+&i2s0 {
+	status = "okay";
+	pinctrl-0 = <&i2s_default>;
+	pinctrl-1 = <&i2s_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	led_strip: ws2812b@0 {
+		compatible = "worldsemi,ws2812-i2s";
+		reg = <0>;
+		chain-length = <7>;
+		color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+	};
+};
+
+&bt_hci_controller {
+	status = "okay";
+};
+
+&pinctrl {
+	pdm0_default: pdm0_default {
+		group1 {
+			psels = <NRF_PSEL(PDM_CLK, 0, 6)>,
+				<NRF_PSEL(PDM_DIN, 0, 8)>;
+		};
+	};
+
+	pdm0_sleep: pdm0_sleep {
+		group1 {
+			psels = <NRF_PSEL(PDM_CLK, 0, 6)>,
+				<NRF_PSEL(PDM_DIN, 0, 8)>;
+			low-power-enable;
+		};
+	};
+
+	i2s_default: i2s_default {
+		group1 {
+			psels = <NRF_PSEL(I2S_SCK_M, 0, 20)>,
+				<NRF_PSEL(I2S_SDOUT, 0, 22)>,
+				<NRF_PSEL(I2S_LRCK_M, 0, 23)>;
+		};
+	};
+
+	i2s_sleep: i2s_sleep {
+		group1 {
+			psels = <NRF_PSEL(I2S_SCK_M, 0, 20)>,
+				<NRF_PSEL(I2S_SDOUT, 0, 22)>,
+				<NRF_PSEL(I2S_LRCK_M, 0, 23)>;
+			/* set pins to high impedance input */
+			low-power-enable;
+		};
+	};
+};

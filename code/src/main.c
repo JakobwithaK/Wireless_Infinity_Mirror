@@ -20,8 +20,6 @@
 
 LOG_MODULE_REGISTER(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
-#define BT_SLEEP_TIME_MS   1000
-
 int main(void){
 
 	LOG_DBG("starting Infinity Mirror...\n");
@@ -30,6 +28,10 @@ int main(void){
 		LOG_DBG("nvs Init failed\n");
 		return 0;
 	}
+	
+	//setup callbacks for work
+	k_work_init(&shutoffWork, fullShutOffWork);
+	k_work_init(&incrementModeWork, incrementMode);
 
 	if (btInit() != OK){
 		LOG_DBG("bt init fail\n");
@@ -41,17 +43,6 @@ int main(void){
 		return 0;
 	}
 
-	LOG_DBG("starting bt\n");
-	while(!isBtReady()){
-		LOG_DBG("Bluetooth not ready\n");
-		k_msleep(BT_SLEEP_TIME_MS); 
-	}
-
-	if(btStartAdvertising() != OK){
-		LOG_DBG("bt advertising fail\n");
-		return 0;
-	}
-	LOG_DBG("started advertising Bluetooth\n");
 	if (battVoltageInit() != OK){
 		LOG_DBG("VDDH ADC init failed\n");
 		return 0;
@@ -61,12 +52,6 @@ int main(void){
 		LOG_DBG("Mic init failed\n");
 		return 0;
 	}
-
-	//setup callbacks for work
-	k_work_init(&btAdvertWork, restartAdvertCallback);
-	k_work_init(&btShutdownWork, btShutdownCallback);
-	k_work_init(&shutoffWork, fullShutOffWork);
-	k_work_init(&incrementModeWork, incrementMode);
 
 	// Start the mode thread and pm thread now that we are ready
     k_sem_give(&modeThreadSem);

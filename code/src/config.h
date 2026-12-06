@@ -9,11 +9,11 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/led_strip.h>
-#include "led_strip.h"
+//#include "led_strip.h"
 
 #define CUSTOM_STRING "Infinity Mirror"
 
-
+#define STRIP_NUM_PIXELS 7 //#TODO remove
 #define    MODE_THREAD_PRIORITY 7
 #define    PM_THREAD_PRIORITY 8
 #define    MIC_THREAD_PRIORITY 6 //higher than mode thread/leds
