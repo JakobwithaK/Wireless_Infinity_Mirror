@@ -17,6 +17,7 @@
 #include "pm.h"
 #include "nvs_storage.h"
 #include "mic.h"
+#include "usb.h"
 
 LOG_MODULE_REGISTER(MY_LOG_MODULE_NAME, MY_LOG_LEVEL);
 
@@ -27,6 +28,10 @@ int main(void){
 	if(nvsStorageInit() != OK){ //needs to be early
 		LOG_DBG("nvs Init failed\n");
 		return 0;
+	}
+
+	if (usbInit() != OK){
+		LOG_DBG("USB init failed\n");
 	}
 	
 	//setup callbacks for work

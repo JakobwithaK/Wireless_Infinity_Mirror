@@ -15,4 +15,6 @@ target_sources(app PRIVATE
     src/led_strip.c
     src/nvs_storage.c
     src/mic.c
+    src/usb.c
+    src/sfunc.c
 )
